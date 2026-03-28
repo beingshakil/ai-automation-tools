@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>CSV Parser Test</title>
+</head>
+<body>
+  <h1>CSV Parser Test</h1>
+  <pre id="output"></pre>
+
+  <script>
+    // Copy of the parseCSVRow function
+    function parseCSVRow(row) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < row.length; i++) {
+        const char = row[i];
+        const nextChar = row[i + 1];
+
+        if (char === '"') {
+          if (inQuotes && nextChar === '"') {
+            // Handle escaped quotes ("")
+            current += '"';
+            i++; // Skip next quote
+          } else {
+            // Toggle quote state
+            inQuotes = !inQuotes;
+          }
+        } else if (char === ',' && !inQuotes) {
+          // Found delimiter outside quotes - end of field
+          result.push(current.trim());
+          current = '';
+        } else {
+          // Regular character
+          current += char;
+        }
+      }
+
+      // Push the last field
+      result.push(current.trim());
+
+      return result;
+    }
+
+    // Test cases
+    const testCases = [
+      {
+        name: "Simple row without quotes",
+        input: "Indonesia,sholat,4.6M,4.9M,218M",
+        expected: ["Indonesia", "sholat", "4.6M", "4.9M", "218M"]
+      },
+      {
+        name: "Row with quoted number containing comma",
+        input: 'Indonesia,sholat,4.6M,4.9M,218M,"24,541"',
+        expected: ["Indonesia", "sholat", "4.6M", "4.9M", "218M", "24,541"]
+      },
+      {
+        name: "Row with quoted keywords list",
+        input: 'Indonesia,sholat,4.6M,4.9M,218M,"24,541","waktu sholat, jadwal sholat hari ini, waktu sholat hari ini"',
+        expected: ["Indonesia", "sholat", "4.6M", "4.9M", "218M", "24,541", "waktu sholat, jadwal sholat hari ini, waktu sholat hari ini"]
+      },
+      {
+        name: "Row with escaped quotes inside quoted field",
+        input: 'Test,Field,"Value with ""quoted"" text"',
+        expected: ["Test", "Field", 'Value with "quoted" text']
+      },
+      {
+        name: "Header row",
+        input: "Country,Terms,SV,GSV,GTP,Keywords,Related Keywords",
+        expected: ["Country", "Terms", "SV", "GSV", "GTP", "Keywords", "Related Keywords"]
+      }
+    ];
+
+    let output = "";
+    let allPassed = true;
+
+    testCases.forEach((test, index) => {
+      const result = parseCSVRow(test.input);
+      const passed = JSON.stringify(result) === JSON.stringify(test.expected);
+
+      output += `\nTest ${index + 1}: ${test.name}\n`;
+      output += `Input:    ${test.input}\n`;
+      output += `Expected: [${test.expected.map(v => `"${v}"`).join(', ')}]\n`;
+      output += `Got:      [${result.map(v => `"${v}"`).join(', ')}]\n`;
+      output += `Status:   ${passed ? '✓ PASSED' : '✗ FAILED'}\n`;
+      output += `Expected length: ${test.expected.length}, Got length: ${result.length}\n`;
+
+      if (!passed) {
+        allPassed = false;
+        output += `Mismatch details:\n`;
+        for (let i = 0; i < Math.max(result.length, test.expected.length); i++) {
+          if (result[i] !== test.expected[i]) {
+            output += `  Column ${i}: expected "${test.expected[i]}", got "${result[i]}"\n`;
+          }
+        }
+      }
+      output += '\n' + '='.repeat(80) + '\n';
+    });
+
+    output += `\n\nOverall: ${allPassed ? '✓ ALL TESTS PASSED' : '✗ SOME TESTS FAILED'}\n`;
+
+    document.getElementById('output').textContent = output;
+    console.log(output);
+  </script>
+</body>
+</html>

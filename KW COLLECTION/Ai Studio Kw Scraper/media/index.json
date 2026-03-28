@@ -1,0 +1,10 @@
+{
+  "description": "Media files available for first-prompt attachment. Add your files to this folder and list them here.",
+  "files": [
+    {
+      "name": "sample.png",
+      "label": "Sample Image",
+      "mimeType": "image/png"
+    }
+  ]
+}

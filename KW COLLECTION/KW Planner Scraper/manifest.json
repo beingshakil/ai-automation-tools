@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Keyword Planner Scraper",
+  "version": "2.1",
+  "version_name": "2.1 (2025-12-30 15:07)",
+  "description": "Scrapes keyword data from Google Ads Keyword Planner and exports to CSV format",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "contextMenus",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://ads.google.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://ads.google.com/aw/keywordplanner/*",
+        "https://ads.google.com/aw/keywordplanner/home*",
+        "https://ads.google.com/aw/keywordplanner/ideas/new*",
+        "https://ads.google.com/aw/overview*"
+      ],
+      "css": [
+        "keyword-planner.css"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_end"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "input.csv",
+        "libs/xlsx.full.min.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

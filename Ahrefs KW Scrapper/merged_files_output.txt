@@ -1,0 +1,3377 @@
+================================================================================
+PROJECT FILES MERGED OUTPUT
+Generated: 11/18/2025, 3:55:42 PM
+Project Root: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER
+Total Files: 10
+================================================================================
+
+
+================================================================================
+FILE 1/10: content.js
+File Name: content.js
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\content.js
+File Size: 60737 bytes
+================================================================================
+
+let processingInProgress = false;
+
+let scriptInitialized = false;
+
+// Flags to prevent duplicate downloads
+let matchingTermsDownloaded = false;
+let clustersByTermsDownloaded = false;
+let parentTopicDownloaded = false;
+let searchSuggestionsDownloaded = false;
+
+// Variables to track accumulated data per country and data type
+let accumulatedData = {
+  matchingTerms: {},
+  clustersByTerms: {},
+  parentTopics: {},
+  searchSuggestions: {},
+};
+
+// Current country being processed
+let currentCountry = null;
+
+document.addEventListener("DOMContentLoaded", init);
+
+if (
+  document.readyState === "complete" ||
+  document.readyState === "interactive"
+) {
+  setTimeout(init, 100);
+}
+
+function init() {
+  if (
+    !window.location.href.includes("hrefs.digitavision.com") ||
+    processingInProgress ||
+    scriptInitialized
+  ) {
+    return;
+  }
+
+  scriptInitialized = true;
+  processingInProgress = true;
+  console.log("[Content] Ahrefs page detected, waiting for page load...");
+
+  setTimeout(() => {
+    chrome.storage.local.get(
+      [
+        "groupedKeywords",
+        "currentCountryIndex",
+        "currentGroupIndex",
+        "accumulatedData",
+      ],
+      function (data) {
+        console.log("[Content] Storage data retrieved:", data);
+
+        const groupedKeywords = data.groupedKeywords || {};
+        const countries = Object.keys(groupedKeywords);
+        const countryIndex = data.currentCountryIndex || 0;
+        const groupIndex = data.currentGroupIndex || 0;
+
+        if (countries.length === 0) {
+          console.log("[Content] No keywords to process");
+          processingInProgress = false;
+          scriptInitialized = false;
+          return;
+        }
+
+        const country = countries[countryIndex];
+
+        // Reset flags if we're starting a new country
+        if (currentCountry !== country) {
+          console.log(`[Content] Starting new country: ${country}`);
+          currentCountry = country;
+          searchSuggestionsDownloaded = false;
+          matchingTermsDownloaded = false;
+          clustersByTermsDownloaded = false;
+          parentTopicDownloaded = false;
+        }
+
+        const groups = groupedKeywords[country] || [];
+        const currentGroup = groups[groupIndex];
+
+        // Initialize accumulated data structure if not exists
+        if (data.accumulatedData) {
+          accumulatedData = data.accumulatedData;
+        } else {
+          // Initialize for all countries
+          countries.forEach((c) => {
+            if (!accumulatedData.matchingTerms[c])
+              accumulatedData.matchingTerms[c] = [];
+            if (!accumulatedData.clustersByTerms[c])
+              accumulatedData.clustersByTerms[c] = [];
+            if (!accumulatedData.parentTopics[c])
+              accumulatedData.parentTopics[c] = [];
+            if (!accumulatedData.searchSuggestions[c])
+              accumulatedData.searchSuggestions[c] = [];
+          });
+        }
+
+        // Ensure current country has initialized arrays
+        if (!accumulatedData.matchingTerms[currentCountry])
+          accumulatedData.matchingTerms[currentCountry] = [];
+        if (!accumulatedData.clustersByTerms[currentCountry])
+          accumulatedData.clustersByTerms[currentCountry] = [];
+        if (!accumulatedData.parentTopics[currentCountry])
+          accumulatedData.parentTopics[currentCountry] = [];
+        if (!accumulatedData.searchSuggestions[currentCountry])
+          accumulatedData.searchSuggestions[currentCountry] = [];
+
+        // Save the updated accumulated data structure
+        chrome.storage.local.set({ accumulatedData });
+
+        if (!currentGroup || currentGroup.length === 0) {
+          console.log("[Content] No keywords in current group");
+          processingInProgress = false;
+          scriptInitialized = false;
+          return;
+        }
+
+        console.log(
+          `[Content] Processing: ${currentCountry}, group ${groupIndex + 1}/${
+            groups.length
+          }`
+        );
+
+        fillKeywords(currentCountry, currentGroup, () => {
+          const nextGroupIndex = groupIndex + 1;
+          chrome.storage.local.set(
+            {
+              currentCountryIndex: countryIndex,
+              currentGroupIndex: nextGroupIndex,
+            },
+            () => {
+              console.log("Updated indices:", {
+                countryIndex,
+                nextGroupIndex,
+              });
+              processingInProgress = false;
+              scriptInitialized = false;
+            }
+          );
+        });
+      }
+    );
+  }, randomDelay(4500, 6000));
+}
+
+function fillKeywords(country, keywords, callback) {
+  console.log(
+    `[Content] Attempting to fill keywords for ${country}:`,
+    keywords
+  );
+
+  const selectors = [
+    'textarea[placeholder*="keyword" i]',
+    "textarea.css-1mp9qvn-input",
+    'textarea[spellcheck="false"]',
+    "textarea",
+  ];
+
+  tryWithMultipleSelectors(selectors, 30000)
+    .then((textarea) => {
+      console.log("[Content] Found textarea, filling keywords...");
+      const keywordString = keywords.join(", ");
+
+      textarea.focus();
+      setTimeout(() => {
+        textarea.click();
+        setTimeout(() => {
+          simulateHumanTyping(textarea, keywordString, () => {
+            setTimeout(() => {
+              clickSearchButton();
+              if (callback) setTimeout(callback, randomDelay(2500, 4000));
+            }, randomDelay(1500, 2500));
+          });
+        }, randomDelay(300, 800));
+      }, randomDelay(500, 1200));
+    })
+    .catch((error) => {
+      console.error(error.message);
+      processingInProgress = false;
+      scriptInitialized = false;
+    });
+}
+
+function randomDelay(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function simulateHumanTyping(element, text, callback) {
+  let index = 0;
+  const baseDelay = 80;
+
+  function typeNextChar() {
+    if (index < text.length) {
+      const currentText = text.substring(0, index + 1);
+
+      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+        window.HTMLTextAreaElement.prototype,
+        "value"
+      ).set;
+      nativeInputValueSetter.call(element, currentText);
+
+      element.dispatchEvent(
+        new Event("input", { bubbles: true, cancelable: true, composed: true })
+      );
+
+      index++;
+      const charDelay = baseDelay + randomDelay(-30, 50);
+      setTimeout(typeNextChar, charDelay);
+    } else {
+      element.dispatchEvent(
+        new Event("change", { bubbles: true, cancelable: true })
+      );
+      element.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          cancelable: true,
+          inputType: "insertText",
+          data: text,
+        })
+      );
+      if (callback) callback();
+    }
+  }
+
+  typeNextChar();
+}
+
+function tryWithMultipleSelectors(selectors, timeout) {
+  return new Promise((resolve, reject) => {
+    const startTime = Date.now();
+    let selectorIndex = 0;
+
+    function tryNextSelector() {
+      if (selectorIndex >= selectors.length) {
+        reject(new Error(`None of the selectors worked within ${timeout}ms`));
+        return;
+      }
+
+      const currentSelector = selectors[selectorIndex];
+      console.log(`[Content] Trying selector: ${currentSelector}`);
+
+      const element = document.querySelector(currentSelector);
+      if (element) {
+        console.log(
+          `[Content] Found element with selector: ${currentSelector}`
+        );
+        resolve(element);
+        return;
+      }
+
+      if (Date.now() - startTime >= timeout) {
+        reject(
+          new Error(`Element not found with any selector within ${timeout}ms`)
+        );
+        return;
+      }
+
+      setTimeout(() => {
+        if (
+          Date.now() - startTime >=
+          (timeout / selectors.length) * (selectorIndex + 1)
+        ) {
+          selectorIndex++;
+        }
+        tryNextSelector();
+      }, 1000);
+    }
+
+    tryNextSelector();
+  });
+}
+
+function clickSearchButton() {
+  const searchButton =
+    document.querySelector(
+      'button[type="button"]:has(svg path[d*="M6 11C7.01929"])'
+    ) ||
+    Array.from(document.querySelectorAll('button[type="button"]')).find(
+      (btn) => {
+        const svg = btn.querySelector("svg");
+        return svg && svg.querySelector('path[d*="M6 11C7.01929"]');
+      }
+    );
+
+  if (searchButton) {
+    console.log("[Content] Clicking search button...");
+    setTimeout(() => {
+      searchButton.click();
+      setTimeout(() => {
+        waitForAndClickSearchSuggestionsButton();
+      }, randomDelay(2000, 3000));
+    }, randomDelay(400, 900));
+  } else {
+    console.warn("[Content] Search button not found");
+  }
+}
+
+function waitForAndClickSearchSuggestionsButton() {
+  let attempts = 0;
+  const maxAttempts = 30;
+
+  const checkButton = setInterval(() => {
+    const searchSuggestionsLink =
+      document.querySelector('a[title="Search suggestions"]') ||
+      Array.from(document.querySelectorAll("a")).find(
+        (link) =>
+          link.textContent.includes("Search suggestions") &&
+          link.href.includes("/ideas/searchSuggestions")
+      );
+
+    if (searchSuggestionsLink) {
+      clearInterval(checkButton);
+      console.log("[Content] Clicking Search suggestions button...");
+      setTimeout(() => {
+        searchSuggestionsLink.click();
+        setTimeout(() => {
+          waitForSearchSuggestionsTableAndParse();
+        }, randomDelay(2000, 3000));
+      }, randomDelay(500, 1000));
+    } else if (++attempts >= maxAttempts) {
+      clearInterval(checkButton);
+      console.error("[Content] Search suggestions button not found");
+      waitForAndClickMatchingTermsButton();
+    }
+  }, 500);
+}
+
+function waitForAndClickMatchingTermsButton() {
+  let attempts = 0;
+  const maxAttempts = 30;
+
+  const checkButton = setInterval(() => {
+    const matchingTermsLink =
+      document.querySelector('a[title="Matching terms"]') ||
+      Array.from(document.querySelectorAll("a")).find(
+        (link) =>
+          link.textContent.includes("Matching terms") &&
+          link.href.includes("/ideas/matchingTerms")
+      );
+
+    if (matchingTermsLink) {
+      clearInterval(checkButton);
+      console.log("[Content] Clicking Matching terms button...");
+      setTimeout(() => {
+        matchingTermsLink.click();
+        setTimeout(() => {
+          waitForTableAndParse();
+        }, randomDelay(2000, 3000));
+      }, randomDelay(500, 1000));
+    } else if (++attempts >= maxAttempts) {
+      clearInterval(checkButton);
+      console.error("[Content] Matching terms button not found");
+      checkAndProcessNext();
+    }
+  }, 500);
+}
+
+function waitForSearchSuggestionsTableAndParse() {
+  let attempts = 0;
+  const maxAttempts = 40;
+
+  const checkTable = setInterval(() => {
+    const table =
+      document.querySelector("table.css-18gur7r-table") ||
+      Array.from(document.querySelectorAll("table")).find(
+        (t) => t.querySelectorAll("thead th").length > 5
+      );
+
+    if (table) {
+      const tbody =
+        table.querySelector(".css-1lkq3hk-tbody") ||
+        table.querySelector("tbody");
+
+      const dataRows = tbody ? tbody.querySelectorAll("tr") : [];
+
+      const loadingIndicator = document.querySelector(
+        '[data-loading], .loading, [class*="loading"]'
+      );
+
+      if (loadingIndicator) {
+        console.log(
+          "[Content] Search suggestions table still loading, waiting..."
+        );
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          clearInterval(checkTable);
+
+          console.error("[Content] Search suggestions table loading timeout");
+
+          waitForAndClickMatchingTermsButton();
+        }
+
+        return;
+      }
+
+      if (dataRows.length < 3) {
+        console.log(
+          `[Content] Search suggestions table has insufficient data (${dataRows.length} rows), waiting...`
+        );
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          clearInterval(checkTable);
+
+          console.error(
+            "[Content] Search suggestions table has insufficient data after timeout"
+          );
+
+          waitForAndClickMatchingTermsButton();
+        }
+
+        return;
+      }
+
+      if (searchSuggestionsDownloaded) {
+        clearInterval(checkTable);
+
+        console.log(
+          "[Content] Search suggestions already downloaded, proceeding..."
+        );
+
+        waitForAndClickMatchingTermsButton();
+
+        return;
+      }
+
+      clearInterval(checkTable);
+
+      const searchSuggestionsData = parseSearchSuggestionsTableToCSV(table);
+
+      if (
+        !searchSuggestionsData ||
+        searchSuggestionsData.trim() === "" ||
+        searchSuggestionsData.split("\n").length <= 2
+      ) {
+        console.log(
+          "[Content] Parsed search suggestions data is empty, retrying..."
+        );
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          console.error(
+            "[Content] Search suggestions data is empty after timeout"
+          );
+
+          waitForAndClickMatchingTermsButton();
+        } else {
+          setTimeout(() => {
+            waitForSearchSuggestionsTableAndParse();
+          }, randomDelay(2000, 3000));
+        }
+
+        return;
+      }
+
+      searchSuggestionsDownloaded = true;
+
+      chrome.storage.local.get(
+        ["currentCountryIndex", "groupedKeywords"],
+        (data) => {
+          const countries = Object.keys(data.groupedKeywords || {});
+
+          const country = countries[data.currentCountryIndex || 0];
+
+          downloadCSV(
+            searchSuggestionsData,
+            `${country}_search_suggestions.csv`
+          );
+
+          setTimeout(
+            waitForAndClickMatchingTermsButton,
+            randomDelay(2500, 3500)
+          );
+        }
+      );
+    } else if (++attempts >= maxAttempts) {
+      clearInterval(checkTable);
+
+      console.error("[Content] Search suggestions table not found");
+
+      waitForAndClickMatchingTermsButton();
+    }
+  }, 2000);
+}
+
+function waitForTableAndParse() {
+  let attempts = 0;
+
+  const maxAttempts = 40;
+
+  const checkTable = setInterval(() => {
+    const table =
+      document.querySelector("table.css-18gur7r-table") ||
+      Array.from(document.querySelectorAll("table")).find(
+        (t) => t.querySelectorAll("thead th").length > 5
+      );
+
+    if (table) {
+      const tbody =
+        table.querySelector(".css-1lkq3hk-tbody") ||
+        table.querySelector("tbody");
+
+      const dataRows = tbody ? tbody.querySelectorAll("tr") : [];
+
+      const loadingIndicator = document.querySelector(
+        '[data-loading], .loading, [class*="loading"]'
+      );
+
+      if (loadingIndicator) {
+        console.log("[Content] Matching terms table still loading, waiting...");
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          clearInterval(checkTable);
+
+          console.error("[Content] Matching terms table loading timeout");
+
+          waitForAndClickParentTopicTab();
+        }
+
+        return;
+      }
+
+      if (dataRows.length < 3) {
+        console.log(
+          `[Content] Matching terms table has insufficient data (${dataRows.length} rows), waiting...`
+        );
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          clearInterval(checkTable);
+
+          console.error(
+            "[Content] Matching terms table has insufficient data after timeout"
+          );
+
+          waitForAndClickParentTopicTab();
+        }
+
+        return;
+      }
+
+      if (matchingTermsDownloaded) {
+        clearInterval(checkTable);
+
+        console.log(
+          "[Content] Matching terms already downloaded, proceeding..."
+        );
+
+        waitForAndClickParentTopicTab();
+
+        return;
+      }
+
+      clearInterval(checkTable);
+
+      const keywordData = parseMatchingTermsTableToCSV(table);
+
+      if (
+        !keywordData ||
+        keywordData.trim() === "" ||
+        keywordData.split("\n").length <= 2
+      ) {
+        console.log(
+          "[Content] Parsed matching terms data is empty, retrying..."
+        );
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          console.error("[Content] Matching terms data is empty after timeout");
+
+          waitForAndClickParentTopicTab();
+        } else {
+          setTimeout(() => {
+            waitForTableAndParse();
+          }, randomDelay(2000, 3000));
+        }
+
+        return;
+      }
+
+      matchingTermsDownloaded = true;
+
+      chrome.storage.local.get(
+        ["currentCountryIndex", "groupedKeywords"],
+        (data) => {
+          const countries = Object.keys(data.groupedKeywords || {});
+
+          const country = countries[data.currentCountryIndex || 0];
+
+          downloadCSV(keywordData, `${country}_matching_terms.csv`);
+
+          setTimeout(waitForAndClickParentTopicTab, randomDelay(2500, 3500));
+        }
+      );
+    } else if (++attempts >= maxAttempts) {
+      clearInterval(checkTable);
+
+      console.error("[Content] Matching terms table not found");
+
+      waitForAndClickParentTopicTab();
+    }
+  }, 2000);
+}
+
+function waitForAndClickParentTopicTab() {
+  let attempts = 0;
+  const maxAttempts = 30;
+
+  const checkButton = setInterval(() => {
+    const parentTopicButton = Array.from(
+      document.querySelectorAll("button")
+    ).find((btn) => btn.textContent.includes("Clusters by Parent Topic"));
+
+    if (parentTopicButton) {
+      clearInterval(checkButton);
+      console.log("[Content] Clicking Parent Topic tab...");
+      setTimeout(() => {
+        parentTopicButton.click();
+        setTimeout(() => {
+          waitForParentTopicTableAndParse();
+        }, randomDelay(2000, 3000));
+      }, randomDelay(500, 1000));
+    } else if (++attempts >= maxAttempts) {
+      clearInterval(checkButton);
+      console.error("[Content] Parent Topic tab not found");
+      checkAndProcessNext();
+    }
+  }, 500);
+}
+
+// Add new function to handle Clusters by terms table
+function waitForAndClickClustersByTermsTab() {
+  let attempts = 0;
+  const maxAttempts = 30;
+
+  const checkButton = setInterval(() => {
+    const clustersByTermsButton = Array.from(
+      document.querySelectorAll("button")
+    ).find((btn) => btn.textContent.includes("Clusters by terms"));
+
+    if (clustersByTermsButton) {
+      clearInterval(checkButton);
+      console.log("[Content] Clicking Clusters by terms tab...");
+      setTimeout(() => {
+        clustersByTermsButton.click();
+        setTimeout(() => {
+          waitForClustersByTermsTableAndParse();
+        }, randomDelay(2000, 3000));
+      }, randomDelay(500, 1000));
+    } else if (++attempts >= maxAttempts) {
+      clearInterval(checkButton);
+      console.error(
+        "[Content] Clusters by terms tab not found, proceeding to parent topic tab"
+      );
+      // If clusters by terms tab is not found, proceed to parent topic tab
+      waitForAndClickParentTopicTab();
+    }
+  }, 500);
+}
+
+function waitForClustersByTermsTableAndParse() {
+  let attempts = 0;
+
+  const maxAttempts = 40;
+
+  const checkTable = setInterval(() => {
+    const table = Array.from(document.querySelectorAll("table")).find(
+      (t) => t.querySelectorAll("thead th").length > 3
+    );
+
+    if (table) {
+      const tbody =
+        table.querySelector(".css-1lkq3hk-tbody") ||
+        table.querySelector("tbody");
+
+      const dataRows = tbody ? tbody.querySelectorAll("tr") : [];
+
+      const loadingIndicator = document.querySelector(
+        '[data-loading], .loading, [class*="loading"]'
+      );
+
+      if (loadingIndicator) {
+        console.log("[Content] Table still loading, waiting...");
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          clearInterval(checkTable);
+
+          console.error("[Content] Clusters by terms table loading timeout");
+
+          waitForAndClickParentTopicTab();
+        }
+
+        return;
+      }
+
+      if (dataRows.length < 3) {
+        console.log(
+          `[Content] Clusters by terms table has insufficient data (${dataRows.length} rows), waiting...`
+        );
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          clearInterval(checkTable);
+
+          console.error(
+            "[Content] Clusters by terms table has insufficient data after timeout"
+          );
+
+          waitForAndClickParentTopicTab();
+        }
+
+        return;
+      }
+
+      if (clustersByTermsDownloaded) {
+        clearInterval(checkTable);
+
+        console.log(
+          "[Content] Clusters by terms already downloaded, proceeding..."
+        );
+
+        waitForAndClickParentTopicTab();
+
+        return;
+      }
+
+      clearInterval(checkTable);
+
+      const clustersByTermsData = parseClustersByTermsTableToCSV(table);
+
+      if (
+        !clustersByTermsData ||
+        clustersByTermsData.trim() === "" ||
+        clustersByTermsData.split("\n").length <= 2
+      ) {
+        console.log(
+          "[Content] Clusters by terms parsed data is empty, retrying..."
+        );
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          console.error(
+            "[Content] Clusters by terms data is empty after timeout"
+          );
+
+          waitForAndClickParentTopicTab();
+        } else {
+          setTimeout(() => {
+            waitForClustersByTermsTableAndParse();
+          }, randomDelay(2000, 3000));
+        }
+
+        return;
+      }
+
+      clustersByTermsDownloaded = true;
+
+      chrome.storage.local.get(
+        ["currentCountryIndex", "groupedKeywords"],
+        (data) => {
+          const countries = Object.keys(data.groupedKeywords || {});
+
+          const country = countries[data.currentCountryIndex || 0];
+
+          downloadCSV(clustersByTermsData, `${country}_clusters_by_terms.csv`);
+
+          setTimeout(checkAndProcessNext, randomDelay(2500, 3500));
+        }
+      );
+    } else if (++attempts >= maxAttempts) {
+      clearInterval(checkTable);
+
+      console.error("[Content] Clusters by terms table not found");
+
+      waitForAndClickParentTopicTab();
+    }
+  }, 2000);
+}
+
+function waitForParentTopicTableAndParse() {
+  let attempts = 0;
+
+  const maxAttempts = 40;
+
+  const checkTable = setInterval(() => {
+    const table = Array.from(document.querySelectorAll("table")).find(
+      (t) => t.querySelectorAll("thead th").length > 5
+    );
+
+    if (table) {
+      const tbody =
+        table.querySelector(".css-1lkq3hk-tbody") ||
+        table.querySelector("tbody");
+
+      const dataRows = tbody ? tbody.querySelectorAll("tr") : [];
+
+      const loadingIndicator = document.querySelector(
+        '[data-loading], .loading, [class*="loading"]'
+      );
+
+      if (loadingIndicator) {
+        console.log("[Content] Parent topic table still loading, waiting...");
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          clearInterval(checkTable);
+
+          console.error("[Content] Parent topic table loading timeout");
+
+          waitForAndClickClustersByTermsTab();
+        }
+
+        return;
+      }
+
+      if (dataRows.length < 3) {
+        console.log(
+          `[Content] Parent topic table has insufficient data (${dataRows.length} rows), waiting...`
+        );
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          clearInterval(checkTable);
+
+          console.error(
+            "[Content] Parent topic table has insufficient data after timeout"
+          );
+
+          waitForAndClickClustersByTermsTab();
+        }
+
+        return;
+      }
+
+      if (parentTopicDownloaded) {
+        clearInterval(checkTable);
+
+        console.log("[Content] Parent topic already downloaded, proceeding...");
+
+        waitForAndClickClustersByTermsTab();
+
+        return;
+      }
+
+      clearInterval(checkTable);
+
+      const parentTopicData = parseParentTopicTableToCSV(table);
+
+      if (
+        !parentTopicData ||
+        parentTopicData.trim() === "" ||
+        parentTopicData.split("\n").length <= 2
+      ) {
+        console.log("[Content] Parent topic parsed data is empty, retrying...");
+
+        attempts++;
+
+        if (attempts >= maxAttempts) {
+          console.error("[Content] Parent topic data is empty after timeout");
+
+          waitForAndClickClustersByTermsTab();
+        } else {
+          setTimeout(() => {
+            waitForParentTopicTableAndParse();
+          }, randomDelay(2000, 3000));
+        }
+
+        return;
+      }
+
+      parentTopicDownloaded = true;
+
+      chrome.storage.local.get(
+        ["currentCountryIndex", "groupedKeywords"],
+        (data) => {
+          const countries = Object.keys(data.groupedKeywords || {});
+
+          const country = countries[data.currentCountryIndex || 0];
+
+          downloadCSV(parentTopicData, `${country}_parent_topics.csv`);
+
+          setTimeout(
+            waitForAndClickClustersByTermsTab,
+            randomDelay(2500, 3500)
+          );
+        }
+      );
+    } else if (++attempts >= maxAttempts) {
+      clearInterval(checkTable);
+
+      console.error("[Content] Parent topic table not found");
+
+      waitForAndClickClustersByTermsTab();
+    }
+  }, 2000);
+}
+
+function parseParentTopicTableToCSV(table) {
+  // --- Step 1 & 2 (Retained for finding the table and correct header) ---
+
+  let csv = [];
+
+  let headerRow = null;
+  const headerRows = table.querySelectorAll("thead tr");
+  for (const row of headerRows) {
+    const rowText = row.textContent;
+    // Identify the row with the detailed headers (KD, SV columns)
+    if (rowText.includes("KD") && rowText.includes("SV")) {
+      headerRow = row;
+      break;
+    }
+  }
+
+  const headers = [];
+  if (headerRow) {
+    headerRow.querySelectorAll("th").forEach((th) => {
+      let text =
+        th.querySelector("span.css-6n7j50")?.textContent?.trim() ||
+        th.textContent.trim().replace(/\s+/g, " ");
+
+      // Standardize the headers
+      if (text.includes("Keyword")) text = "Keyword";
+      else if (text.includes("Intents")) text = "Intents";
+      else if (text.includes("KD")) text = "KD";
+      else if (text.includes("SV")) text = "SV";
+      else if (text.includes("GR 12M")) text = "GR 12M";
+      else if (text.includes("DD")) text = "DD";
+      else if (text.includes("GSV")) text = "GSV";
+      else if (text.includes("TP")) text = "TP";
+      else if (text.includes("GTP")) text = "GTP";
+      else if (text.includes("CPC")) text = "CPC";
+      else if (text.includes("CPS")) text = "CPS";
+      else if (text.includes("Parent Topic")) text = "Parent Topic";
+      else if (text.includes("SF")) text = "SF";
+      else if (text.includes("First seen")) text = "First seen";
+      else if (text.includes("Updated")) text = "Updated";
+
+      if (text.length > 0 && !text.includes("SVG") && text !== "Parent Topic") {
+        // Keep "Parent Topic" out if it's the cluster/grouping column
+        // as this is a list of keywords under a Parent Topic
+        headers.push(text);
+      } else if (text === "Parent Topic") {
+        // Rename the main keyword column to "Keyword" for the final filter,
+        // assuming it's the main entry point for the row data.
+        headers.push("Keyword");
+      } else if (th.querySelector(".css-1n5gqmr-checkbox")) {
+        // Treat the checkbox column as an empty header to preserve index alignment for data
+        headers.push("");
+      } else if (text.length === 0) {
+        headers.push("");
+      }
+    });
+
+    // Simple filter to remove consecutive empty headers, but ensure array length is correct
+    const cleanedHeaders = headers.filter((h) => h.length > 0);
+    csv.push(cleanedHeaders.join(","));
+  } else {
+    console.error(
+      "[Content] Could not find the actual data header row in <thead>."
+    );
+    return "[Content] Could not find the actual data header row in <thead>.";
+  }
+
+  // --- 3. Extract Data Rows (CRITICAL FIX: Preserve empty/skipped columns for correct indexing) ---
+  const tbody =
+    table.querySelector(".css-1lkq3hk-tbody") || table.querySelector("tbody");
+  if (!tbody) {
+    console.error("[Content] Could not find the data tbody element.");
+    return csv.length > 0
+      ? csv.join("\n")
+      : "[Content] Could not find table body element.";
+  }
+
+  const dataRows = tbody.querySelectorAll("tr");
+
+  dataRows.forEach((row) => {
+    const rowData = [];
+    const cells = row.querySelectorAll("td");
+
+    cells.forEach((cell) => {
+      let text = "";
+      let skip = false;
+
+      // Skip the side gap and the checkbox cell entirely
+      if (cell.classList.contains("css-rc5r5o-sideGapCell")) {
+        skip = true;
+      } else if (cell.querySelector(".css-1n5gqmr-checkbox")) {
+        skip = true;
+      }
+
+      if (skip) {
+        // DO NOT push an empty string if it's a known skipped column (like side gap)
+        // The data rows start with a skipped column and a checkbox column.
+        // Since the header starts with "Keyword" (index 0 for data), we must ensure
+        // that data columns start with Keyword data (index 0 for data).
+        // Assuming the data extraction logic below correctly handles the *actual* data columns
+        return;
+      }
+
+      // Logic for data cells (reverted to reliable specific selectors)
+      if (cell.querySelector(".css-cyvgvv-keywordDifficultyLevel")) {
+        text = cell
+          .querySelector(".css-cyvgvv-keywordDifficultyLevel")
+          .textContent.trim();
+      } else if (cell.querySelector("a")) {
+        // This is usually the keyword column
+        text = cell.querySelector("a").textContent.trim();
+      } else if (cell.querySelector(".css-fnleid-badge")) {
+        const badges = cell.querySelectorAll(
+          ".css-fnleid-badge .css-1uwmyp9-text"
+        );
+        badges.forEach((badge) => {
+          text += badge.textContent.trim();
+        });
+      } else if (cell.querySelector(".css-1uwmyp9-text")) {
+        text = cell
+          .querySelector(".css-1uwmyp9-text")
+          .textContent.trim()
+          .replace(/\s+/g, " ");
+
+        if (text === "N/A" || text.includes("N/A")) text = "";
+        text = text.replace(/(\d+)\s+(days?|hours?)$/, "$1");
+      } else if (cell.querySelector(".css-cjmlff-badge")) {
+        text = cell
+          .querySelector(".css-cjmlff-badge .css-1uwmyp9-text")
+          .textContent.trim();
+      } else {
+        text = cell.textContent.trim().replace(/\s+/g, " ");
+      }
+
+      text = text.replace(/"/g, '""');
+      if (text.includes(",") || text.includes("\n")) {
+        text = `"${text}"`;
+      }
+
+      // CRITICAL FIX: Push the value, even if it's an empty string,
+      // to preserve column alignment!
+      rowData.push(text);
+    });
+
+    if (rowData.length > 0) {
+      csv.push(rowData.join(","));
+    }
+  });
+
+  // --- 4. AFTER CSV IS COMPLETE → Filter to only Keyword + SV ---
+  const fullCsv = csv.join("\n");
+  const lines = fullCsv.split("\n");
+
+  if (lines.length < 1) return "";
+
+  // Find column positions based on the extracted header row
+  const headersInCsv = lines[0].split(",");
+  const keywordIndex = headersInCsv.indexOf("Keyword");
+  const svIndex = headersInCsv.indexOf("SV");
+
+  if (keywordIndex === -1 || svIndex === -1) {
+    console.warn(
+      `[Content] Could not find required columns. Keyword Index: ${keywordIndex}, SV Index: ${svIndex}. Returning full CSV.`
+    );
+    return fullCsv;
+  }
+
+  const filtered = [];
+  filtered.push("Keyword,SV");
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",");
+    // Ensure we don't go out of bounds
+    const keyword = cols[keywordIndex] !== undefined ? cols[keywordIndex] : "";
+    const sv = cols[svIndex] !== undefined ? cols[svIndex] : "";
+    filtered.push(`${keyword},${sv}`);
+  }
+
+  return filtered.join("\n");
+}
+
+// Function to parse Search Suggestions table (Keyword, SV format)
+function parseSearchSuggestionsTableToCSV(table) {
+  let csv = [];
+  let headerRow = null;
+  const allHeaderTRs = table.querySelectorAll("thead tr");
+
+  for (const tr of allHeaderTRs) {
+    if (
+      tr.textContent.includes("KD") &&
+      tr.textContent.includes("SV") &&
+      tr.textContent.includes("Intents")
+    ) {
+      headerRow = tr;
+      break;
+    }
+  }
+
+  if (headerRow) {
+    const headers = [];
+    headerRow.querySelectorAll("th, td").forEach((cell) => {
+      if (
+        cell.classList.contains("css-rc5r5o-sideGapCell") ||
+        cell.querySelector(".css-1n5gqmr-checkbox")
+      ) {
+        return;
+      }
+
+      let text =
+        cell.querySelector("span.css-6n7j50")?.textContent?.trim() ||
+        cell.textContent.trim().replace(/\s+/g, " ");
+
+      if (text.includes("Keyword")) text = "Keyword";
+      else if (text.includes("Intents")) text = "Intents";
+      else if (text.includes("KD")) text = "KD";
+      else if (text.includes("SV") && !text.includes("GSV")) text = "SV";
+      else if (text.includes("GR 12M")) text = "GR 12M";
+      else if (text.includes("DD")) text = "DD";
+      else if (text.includes("GSV")) text = "GSV";
+      else if (text.includes("TP")) text = "TP";
+      else if (text.includes("GTP")) text = "GTP";
+      else if (text.includes("CPC")) text = "CPC";
+      else if (text.includes("CPS")) text = "CPS";
+      else if (text.includes("Parent Topic")) text = "Parent Topic";
+      else if (text.includes("SF")) text = "SF";
+      else if (text.includes("First seen")) text = "First seen";
+      else if (text.includes("Updated")) text = "Updated";
+
+      if (text.length > 0 && !text.includes("SVG")) {
+        headers.push(text);
+      } else if (text.length === 0) {
+        if (cell.querySelector(".css-tp9qye-volumeChart")) {
+          headers.push("");
+        } else {
+          headers.push("");
+        }
+      }
+    });
+
+    const finalHeaders = headers.filter((h, index) => {
+      if (h.length > 0) return true;
+      return true;
+    });
+
+    csv.push(finalHeaders.join(","));
+  } else {
+    console.error(
+      "[Content] Error: Could not find the actual data header row in <thead>."
+    );
+    return "[Content] Error: Could not find the actual data header row.";
+  }
+
+  const tbody =
+    table.querySelector(".css-1lkq3hk-tbody") || table.querySelector("tbody");
+
+  if (!tbody) {
+    console.error("[Content] Error: Could not find the data tbody element.");
+    return (
+      csv.join("\n") || "[Content] Error: Could not find table body element."
+    );
+  }
+
+  const dataRows = tbody.querySelectorAll("tr");
+  const expectedColumnCount = csv[0] ? csv[0].split(",").length : 0;
+
+  dataRows.forEach((row) => {
+    const rowData = [];
+    const cells = row.querySelectorAll("td");
+
+    cells.forEach((cell) => {
+      if (
+        cell.classList.contains("css-rc5r5o-sideGapCell") ||
+        cell.querySelector(".css-1n5gqmr-checkbox")
+      ) {
+        return;
+      }
+
+      let text = "";
+
+      if (cell.querySelector(".css-cyvgvv-keywordDifficultyLevel")) {
+        text = cell
+          .querySelector(".css-cyvgvv-keywordDifficultyLevel")
+          .textContent.trim();
+      } else if (cell.querySelector("a")) {
+        text = cell.querySelector("a").textContent.trim();
+      } else if (cell.querySelector(".css-fnleid-badge")) {
+        const badges = cell.querySelectorAll(
+          ".css-fnleid-badge .css-1uwmyp9-text"
+        );
+        badges.forEach((badge) => {
+          text += badge.textContent.trim();
+        });
+      } else if (cell.querySelector(".css-cjmlff-badge")) {
+        text = cell
+          .querySelector(".css-cjmlff-badge .css-1uwmyp9-text")
+          .textContent.trim();
+      } else if (cell.querySelector(".css-1uwmyp9-text")) {
+        text = cell
+          .querySelector(".css-1uwmyp9-text")
+          .textContent.trim()
+          .replace(/\s+/g, " ");
+
+        if (text === "N/A" || text.includes("N/A")) text = "";
+        text = text.replace(/(\d+)\s+(days?|hours?)$/, "$1");
+      } else {
+        text = cell.textContent.trim().replace(/\s+/g, " ");
+      }
+
+      text = text.replace(/"/g, '""');
+      if (text.includes(",") || text.includes("\n")) {
+        text = `"${text}"`;
+      }
+
+      rowData.push(text);
+    });
+
+    if (rowData.length > 0) {
+      csv.push(rowData.join(","));
+    }
+  });
+
+  const fullCsv = csv.join("\n");
+  const lines = fullCsv.split("\n");
+
+  if (lines.length < 1) return "";
+
+  const headersInCsv = lines[0].split(",");
+  const keywordIndex = headersInCsv.indexOf("Keyword");
+  const svIndex = headersInCsv.indexOf("SV");
+
+  if (keywordIndex === -1 || svIndex === -1) {
+    console.warn(
+      `[Content] Could not find required columns (Keyword, SV). Returning full CSV.`
+    );
+    return fullCsv;
+  }
+
+  const filtered = [];
+  filtered.push("Keyword,SV");
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",");
+    const keyword = cols[keywordIndex] !== undefined ? cols[keywordIndex] : "";
+    const sv = cols[svIndex] !== undefined ? cols[svIndex] : "";
+    filtered.push(`${keyword},${sv}`);
+  }
+
+  return filtered.join("\n");
+}
+
+// Function to parse Matching Terms table (Keyword, SV format)
+function parseMatchingTermsTableToCSV(table) {
+  let csv = [];
+  let headerRow = null;
+  const headerRows = table.querySelectorAll("thead tr");
+
+  for (const row of headerRows) {
+    const headerCells = row.querySelectorAll("th");
+    if (headerCells.length > 5) {
+      headerRow = row;
+      break;
+    }
+  }
+
+  if (!headerRow) {
+    const allHeaders = table.querySelectorAll("th");
+    if (allHeaders.length > 5) {
+      headerRow = allHeaders[0].closest("tr");
+    }
+  }
+
+  if (headerRow) {
+    const headers = [];
+    headerRow.querySelectorAll("th").forEach((th) => {
+      let text =
+        th.querySelector("span.css-6n7j50")?.textContent?.trim() ||
+        th.textContent.trim().replace(/\s+/g, " ");
+
+      const headerMap = {
+        Keyword: "Keyword",
+        Intents: "Intents",
+        KD: "KD",
+        SV: "SV",
+        "GR 12M": "GR 12M",
+        DD: "DD",
+        GSV: "GSV",
+        TP: "TP",
+        GTP: "GTP",
+        CPC: "CPC",
+        CPS: "CPS",
+        "Parent Topic": "Parent Topic",
+        SF: "SF",
+        "First seen": "First seen",
+        Updated: "Updated",
+      };
+
+      Object.keys(headerMap).forEach((key) => {
+        if (text.includes(key)) text = headerMap[key];
+      });
+
+      if (text.length > 0 && !text.includes("SVG") && text !== "") {
+        headers.push(text);
+      }
+    });
+
+    csv.push(headers.filter((h) => h.length > 0).join(","));
+  } else {
+    console.log("[Content] Using default headers for matching terms");
+    csv.push("Keyword,SV");
+  }
+
+  const tbody =
+    table.querySelector(".css-1lkq3hk-tbody") || table.querySelector("tbody");
+
+  if (!tbody) {
+    return csv.join("\n");
+  }
+
+  const dataRows = tbody.querySelectorAll("tr");
+
+  dataRows.forEach((row) => {
+    const rowData = [];
+    const cells = row.querySelectorAll("td");
+
+    cells.forEach((cell) => {
+      if (
+        cell.classList.contains("css-rc5r5o-sideGapCell") ||
+        cell.querySelector(".css-1n5gqmr-checkbox")
+      ) {
+        return;
+      }
+
+      let text =
+        cell.querySelector("a[title]")?.textContent.trim() ||
+        cell
+          .querySelector(".css-1uwmyp9-text")
+          ?.textContent.trim()
+          .replace(/\s+/g, " ") ||
+        cell.textContent.trim().replace(/\s+/g, " ");
+
+      text = text.replace(/"/g, '""');
+
+      if (text.includes(",") || text.includes("\n")) {
+        text = `"${text}"`;
+      }
+
+      if (text !== "") rowData.push(text);
+    });
+
+    if (rowData.length > 0) {
+      csv.push(rowData.join(","));
+    }
+  });
+
+  const fullCsv = csv.join("\n");
+  const lines = fullCsv.split("\n");
+
+  if (lines.length < 2) return fullCsv;
+
+  const headers = lines[0].split(",");
+  const keywordIndex = headers.findIndex((h) =>
+    h.toLowerCase().includes("keyword")
+  );
+  const svIndex = headers.findIndex(
+    (h) => h === "SV" || h.toLowerCase().includes("sv")
+  );
+
+  if (keywordIndex === -1 || svIndex === -1) {
+    return fullCsv;
+  }
+
+  const filtered = ["Keyword,SV"];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",");
+    const keyword = cols[keywordIndex] || "";
+    const sv = cols[svIndex] || "";
+    if (keyword && sv) {
+      filtered.push(`${keyword},${sv}`);
+    }
+  }
+
+  return filtered.join("\n");
+}
+
+// Function to parse Clusters by Terms table (Terms, SV, GSV, etc. format)
+function parseTableToCSV(table) {
+  // 1. Target main table element dynamically (using a fallback)
+  let csv = [];
+
+  // --- 2. Extract Header Row (Corrected for 'Terms' table structure) ---
+  // This table has only one <tr> of main headers (Terms, SV, GSV, etc.)
+  const headerRow = table.querySelector("thead tr:last-child");
+
+  if (headerRow) {
+    const headers = [];
+    headerRow.querySelectorAll("th, td").forEach((cell) => {
+      // Include TDs in header row
+      // Skip side gap and checkbox columns in header row
+      if (
+        cell.classList.contains("css-rc5r5o-sideGapCell") ||
+        cell.querySelector(".css-1n5gqmr-checkbox")
+      ) {
+        return;
+      }
+
+      // The headers are now consistently inside <th> tags with css-6n7j50 span
+      // OR they are inside a <td> with an explicit colspan for related terms text (which we ignore in this header row, but include actual data column)
+      let text =
+        cell.querySelector("span.css-6n7j50")?.textContent?.trim() ||
+        cell.textContent.trim().replace(/\s+/g, " ");
+
+      // The key is to correctly label the columns that are present in data rows
+      if (text.includes("Terms")) text = "Terms";
+      else if (text.includes("SV")) text = "SV";
+      else if (text.includes("GSV")) text = "GSV";
+      else if (text.includes("GTP")) text = "GTP";
+      else if (text.includes("Keywords")) text = "Keywords";
+      // This is the last column (related keywords), which has an empty header in this HTML
+      else if (cell.getAttribute("colspan") === "6") return;
+
+      // CRITICAL ADDITION: The last meaningful TH before sidegap is empty/spans.
+      // The current HTML has an empty TH after Keywords that spans 6 cols. Let's rely on the final data TD count.
+      // Based on the data, there are 6 data columns: Terms, SV, GSV, GTP, Keywords, Related Keywords.
+      // After the last TH/TD check, let's assume the final column should be 'Related Keywords'
+      // based on the structure, as the header HTML for it is complicated (colspan 6, empty header).
+
+      if (text.length > 0 && !text.includes("SVG")) {
+        headers.push(text);
+      }
+    });
+
+    // Manually push a header for the last column (Related Keywords)
+    if (headers.length === 5) {
+      headers.push("Related Keywords");
+    }
+
+    csv.push(headers.join(","));
+  } else {
+    console.error(
+      "[Content] Error: Could not find the main header row in <thead>."
+    );
+  }
+
+  // --- 3. Extract Data Rows (CRITICAL FIX: Always push value to maintain indexing) ---
+  const tbody = table.querySelector(".css-1lkq3hk-tbody");
+
+  if (!tbody) {
+    return (
+      csv.join("\n") || "[Content] Error: Could not find table body element."
+    );
+  }
+
+  const dataRows = tbody.querySelectorAll("tr");
+
+  dataRows.forEach((row) => {
+    const rowData = [];
+    const cells = row.querySelectorAll("td");
+
+    cells.forEach((cell) => {
+      let text = "";
+
+      // Skip the initial side gap cell (Index 0)
+      if (cell.classList.contains("css-rc5r5o-sideGapCell")) {
+        return;
+      }
+      // Skip the checkbox cell (Index 1)
+      if (cell.querySelector(".css-1n5gqmr-checkbox")) {
+        return;
+      }
+
+      // --- Extraction Logic (Reverted to specific selectors for reliability) ---
+
+      // For the main 'Terms' column (Index 2)
+      if (
+        cell.querySelector(".css-1mu98kz-inlineRow .css-1uwmyp9-text span span")
+      ) {
+        text = cell
+          .querySelector(".css-1mu98kz-inlineRow .css-1uwmyp9-text span span")
+          .textContent.trim();
+      }
+      // For the Keywords count column (inside the button)
+      else if (
+        cell.querySelector(".css-1ocbuii-button .css-1uwmyp9-text span span")
+      ) {
+        text = cell
+          .querySelector(".css-1ocbuii-button .css-1uwmyp9-text span span")
+          .textContent.trim();
+      }
+      // For other metrics (SV, GSV, GTP - simple text cells)
+      else if (
+        cell.classList.contains("css-s2uf1z") ||
+        cell.classList.contains("css-i0fvjw-cellBorderTop")
+      ) {
+        text = cell.textContent.trim().replace(/\s+/g, " ");
+      }
+      // For the final "Other/Related Keywords" list
+      else if (cell.querySelector(".css-1uwmyp9-text.css-1komdtz")) {
+        text = cell
+          .querySelector(".css-1uwmyp9-text.css-1komdtz")
+          .textContent.trim()
+          .replace(/\s+/g, " ");
+      }
+      // Fallback for general text content
+      else {
+        text = cell.textContent.trim().replace(/\s+/g, " ");
+      }
+
+      // Clean up final text
+      if (text === "N/A" || text.includes("N/A")) text = "";
+      text = text.replace(/(\d+)\s+(days?|hours?)$/, "$1");
+
+      // CSV escaping
+      text = text.replace(/"/g, '""');
+      if (text.includes(",") || text.includes("\n")) {
+        text = `"${text}"`;
+      }
+
+      // CRITICAL FIX: ALWAYS PUSH non-skipped cell content, even if empty,
+      // to maintain column integrity.
+      rowData.push(text);
+    });
+
+    if (rowData.length > 0) {
+      // Only push data rows that have the correct number of columns
+      const expectedColumnCount = csv[0]
+        ? csv[0].split(",").length
+        : rowData.length;
+      if (rowData.length === expectedColumnCount) {
+        csv.push(rowData.join(","));
+      } else {
+        console.warn(
+          `[Content] Skipping row with incorrect column count: ${rowData.length} != ${expectedColumnCount}`
+        );
+      }
+    }
+  });
+
+  // --- 4. Return the full CSV without filtering ---
+  return csv.join("\n");
+}
+
+function parseClustersByTermsTableToCSV(table) {
+  // 1. Target main table element dynamically (using a fallback)
+  let csv = [];
+
+  // --- 2. Extract Header Row (Simplified for this single-row header structure) ---
+  // This table has only one <tr> of main headers (Terms, SV, GSV, etc.)
+  const headerRow = table.querySelector("thead tr:last-child");
+
+  if (headerRow) {
+    const headers = [];
+    let svCount = 0; // Track SV columns to differentiate between SV and GSV
+
+    // First, add the "Terms" header since it doesn't exist in the table
+    headers.push("Terms");
+
+    headerRow.querySelectorAll("th").forEach((th) => {
+      // Use the innermost meaningful text for header, stripping out SVG/sort icons
+      let text =
+        th.querySelector("span.css-6n7j50")?.textContent?.trim() ||
+        th.textContent.trim().replace(/\s+/g, " ");
+
+      // Skip checkbox column placeholder
+      if (th.querySelector(".css-1n5gqmr-checkbox")) return;
+
+      // Skip column with empty header (which spans 6 columns)
+      if (th.getAttribute("colspan") === "6") return;
+
+      // Standardize headers
+      if (text.includes("Terms")) {
+        // Skip the Terms header since we already added it
+        return;
+      } else if (text.includes("SV")) {
+        // Differentiate between first SV and second SV (GSV)
+        svCount++;
+        text = svCount === 1 ? "SV" : "GSV";
+      } else if (text.includes("GSV")) text = "GSV";
+      else if (text.includes("GTP")) text = "GTP";
+      else if (text.includes("Keywords")) text = "Keywords";
+
+      if (text.length > 0 && !text.includes("SVG")) {
+        headers.push(text);
+      }
+    });
+
+    // Add the "Related Keywords" header to account for the 6th data column
+    // (the keyword list that appears after the keyword count button)
+    headers.push("Related Keywords");
+
+    csv.push(headers.join(","));
+  } else {
+    console.error("[Content] Could not find main header row in <thead>.");
+    // Proceed even without a perfect header, just to try and get data
+  }
+
+  // --- 3. Extract Data Rows (Collect all meaningful cells, always push a value) ---
+  const tbody = table.querySelector(".css-1lkq3hk-tbody");
+
+  if (!tbody) {
+    console.error(
+      "[Content] Could not find data tbody element with class '.css-1lkq3hk-tbody'."
+    );
+    return csv.join("\n") || "[Content] Could not find table body element.";
+  }
+
+  const dataRows = tbody.querySelectorAll("tr");
+
+  dataRows.forEach((row) => {
+    const rowData = [];
+    const cells = row.querySelectorAll("td");
+
+    cells.forEach((cell) => {
+      let text = "";
+
+      // Skip the side gap column
+      if (cell.classList.contains("css-rc5r5o-sideGapCell")) {
+        return;
+      }
+      // Skip the checkbox column
+      if (cell.querySelector(".css-1n5gqmr-checkbox")) {
+        return;
+      }
+
+      // --- Extraction Logic (Prioritize deepest content) ---
+
+      // For the main 'Terms' column, grab the cluster term text
+      if (
+        cell.querySelector(".css-1mu98kz-inlineRow .css-1uwmyp9-text span span")
+      ) {
+        text = cell
+          .querySelector(".css-1mu98kz-inlineRow .css-1uwmyp9-text span span")
+          .textContent.trim();
+      }
+      // For Keywords count column (inside the button)
+      else if (
+        cell.querySelector(".css-1ocbuii-button .css-1uwmyp9-text span span")
+      ) {
+        text = cell
+          .querySelector(".css-1ocbuii-button .css-1uwmyp9-text span span")
+          .textContent.trim();
+      }
+      // For other metrics (SV, GSV, GTP)
+      else if (cell.classList.contains("css-s2uf1z")) {
+        text = cell.textContent.trim().replace(/\s+/g, " ");
+      }
+      // For the final "Other/Related Keywords" list
+      else if (cell.querySelector(".css-1uwmyp9-text.css-1komdtz")) {
+        text = cell
+          .querySelector(".css-1uwmyp9-text.css-1komdtz")
+          .textContent.trim()
+          .replace(/\s+/g, " ");
+      }
+      // Fallback for general text content
+      else {
+        text = cell.textContent.trim().replace(/\s+/g, " ");
+      }
+
+      // Clean up final text
+      if (text === "N/A" || text.includes("N/A")) text = ""; // Normalize N/A
+      text = text.replace(/(\d+)\s+(days?|hours?)$/, "$1"); // Clean up days/hours suffix
+
+      // CSV escaping
+      text = text.replace(/"/g, '""');
+      if (text.includes(",") || text.includes("\n")) {
+        text = `"${text}"`;
+      }
+
+      // CRITICAL FIX: ALWAYS PUSH to maintain column integrity
+      rowData.push(text);
+    });
+
+    if (rowData.length > 0) {
+      csv.push(rowData.join(","));
+    }
+  });
+
+  // --- 4. Return the full CSV without filtering ---
+  return csv.join("\n");
+}
+
+function getCountryCode(country) {
+  const countryMap = {
+    malaysia: "my",
+    singapore: "sg",
+    indonesia: "id",
+    thailand: "th",
+    philippines: "ph",
+    vietnam: "vn",
+    brunei: "bn",
+    myanmar: "mm",
+    cambodia: "kh",
+    laos: "la",
+    india: "in",
+    pakistan: "pk",
+    bangladesh: "bd",
+    "sri lanka": "lk",
+    nepal: "np",
+    bhutan: "bt",
+    maldives: "mv",
+    afghanistan: "af",
+    australia: "au",
+    "new zealand": "nz",
+    "united states": "us",
+    "united kingdom": "gb",
+    canada: "ca",
+    germany: "de",
+    france: "fr",
+    spain: "es",
+    italy: "it",
+    netherlands: "nl",
+    belgium: "be",
+    switzerland: "ch",
+    austria: "at",
+    sweden: "se",
+    norway: "no",
+    denmark: "dk",
+    finland: "fi",
+    poland: "pl",
+    "czech republic": "cz",
+    hungary: "hu",
+    romania: "ro",
+    turkey: "tr",
+    "saudi arabia": "sa",
+    uae: "ae",
+    egypt: "eg",
+    "south africa": "za",
+    brazil: "br",
+    mexico: "mx",
+    argentina: "ar",
+    chile: "cl",
+    colombia: "co",
+    peru: "pe",
+    japan: "jp",
+    "south korea": "kr",
+    china: "cn",
+    "hong kong": "hk",
+    taiwan: "tw",
+  };
+
+  return countryMap[country.toLowerCase()] || "my";
+}
+
+function checkAndProcessNext() {
+  // Reset download flags for next group
+  searchSuggestionsDownloaded = false;
+  matchingTermsDownloaded = false;
+  clustersByTermsDownloaded = false;
+  parentTopicDownloaded = false;
+
+  console.log("[Content] Checking if need to process next group/country");
+  chrome.storage.local.get(
+    ["groupedKeywords", "currentCountryIndex", "currentGroupIndex"],
+    function (data) {
+      const groupedKeywords = data.groupedKeywords || {};
+      const countries = Object.keys(groupedKeywords);
+      const countryIndex = data.currentCountryIndex || 0;
+      const groupIndex = data.currentGroupIndex || 0;
+      const currentCountry = countries[countryIndex];
+      const countryGroups = groupedKeywords[currentCountry];
+
+      // Check if all groups for the current country have been processed
+      if (groupIndex < countryGroups.length - 1) {
+        // Still have more groups to process for this country
+        console.log(
+          `[Content] Moving to next group for ${currentCountry}: group ${
+            groupIndex + 2
+          }/${countryGroups.length}`
+        );
+
+        // Update the group index and reset processing flags
+        chrome.storage.local.set(
+          {
+            currentCountryIndex: countryIndex,
+            currentGroupIndex: groupIndex + 1,
+          },
+          () => {
+            // Reset flags to allow processing of the next group
+            processingInProgress = false;
+            scriptInitialized = false;
+
+            // Reload the page to process the next group
+            setTimeout(() => {
+              window.location.reload();
+            }, randomDelay(2000, 3000));
+          }
+        );
+        return;
+      }
+
+      // All groups for current country have been processed
+      console.log(`[Content] All groups processed for ${currentCountry}`);
+
+      // Trigger data consolidation for the completed country
+      consolidateCountryData(currentCountry, () => {
+        // Check if there are more countries to process
+        const nextCountryIndex = countryIndex + 1;
+        if (nextCountryIndex < countries.length) {
+          const nextCountry = countries[nextCountryIndex];
+          const countryCode = getCountryCode(nextCountry);
+          console.log(
+            `[Content] Moving to next country: ${nextCountry} (${countryCode})`
+          );
+
+          // Reset current country and download flags for the new country
+          currentCountry = nextCountry;
+          searchSuggestionsDownloaded = false;
+          matchingTermsDownloaded = false;
+          clustersByTermsDownloaded = false;
+          parentTopicDownloaded = false;
+
+          chrome.storage.local.set(
+            {
+              currentCountryIndex: nextCountryIndex,
+              currentGroupIndex: 0,
+            },
+            () => {
+              window.location.href = `https://hrefs.digitavision.com/keywords-explorer/google/${countryCode}/overview`;
+            }
+          );
+        } else {
+          // All countries have been processed
+          console.log(
+            "[Content] All countries have been processed successfully"
+          );
+        }
+      });
+    }
+  );
+}
+
+// Helper function to wait for an element to appear
+function waitForElement(selector, timeout = 10000) {
+  return new Promise((resolve, reject) => {
+    const startTime = Date.now();
+
+    function checkElement() {
+      const element = document.querySelector(selector);
+
+      if (element) {
+        resolve(element);
+        return;
+      }
+
+      if (Date.now() - startTime >= timeout) {
+        reject(new Error(`Element ${selector} not found within ${timeout}ms`));
+        return;
+      }
+
+      // Check again after a short delay
+      setTimeout(checkElement, 200);
+    }
+
+    // Start checking immediately
+    checkElement();
+  });
+}
+
+function appendDataToAccumulator(data, dataType) {
+  if (!currentCountry) {
+    console.error("[Content] No current country set for data accumulation");
+    return;
+  }
+
+  // Parse the CSV data to extract rows (skip header)
+  const lines = data.split("\n").filter((line) => line.trim());
+  if (lines.length <= 1) {
+    console.log(`[Content] No data rows to append for ${dataType}`);
+    return;
+  }
+
+  // Skip header row and add data rows to accumulator
+  const dataRows = lines.slice(1);
+  accumulatedData[dataType][currentCountry].push(...dataRows);
+
+  // Save the updated accumulated data to storage
+  chrome.storage.local.set({ accumulatedData }, () => {
+    console.log(
+      `[Content] Appended ${dataRows.length} rows to ${dataType} for ${currentCountry}`
+    );
+  });
+}
+
+function downloadCSV(data, filename) {
+  // Instead of downloading, append to accumulated data
+  const dataType = filename.includes("matching_terms")
+    ? "matchingTerms"
+    : filename.includes("clusters_by_terms")
+    ? "clustersByTerms"
+    : filename.includes("parent_topics")
+    ? "parentTopics"
+    : filename.includes("search_suggestions")
+    ? "searchSuggestions"
+    : null;
+
+  if (dataType) {
+    appendDataToAccumulator(data, dataType);
+  } else {
+    // Fallback to original download for unknown file types
+    const blob = new Blob([data], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+}
+
+function consolidateCountryData(country, callback) {
+  console.log(`[Content] Consolidating data for ${country}`);
+
+  // Get the accumulated data from storage
+  chrome.storage.local.get("accumulatedData", (data) => {
+    const accData = data.accumulatedData || accumulatedData;
+
+    // Define headers for each data type
+    const headers = {
+      matchingTerms: "Keyword,SV",
+      clustersByTerms: "Terms,SV,GSV,GTP,Keywords,Related Keywords",
+      parentTopics: "Keyword,SV",
+      searchSuggestions: "Keyword,SV",
+    };
+
+    // Process each data type
+    Object.keys(headers).forEach((dataType) => {
+      const countryData = accData[dataType][country] || [];
+
+      if (countryData.length === 0) {
+        console.log(
+          `[Content] No ${dataType} data to consolidate for ${country}`
+        );
+        return;
+      }
+
+      // Create CSV content with header and data
+      const csvContent = [headers[dataType], ...countryData].join("\n");
+
+      // Download the consolidated CSV
+      const filename = `${country}_${dataType
+        .replace(/([A-Z])/g, "_$1")
+        .toLowerCase()}.csv`;
+      downloadConsolidatedCSV(csvContent, filename);
+    });
+
+    // Clear the accumulated data for this country after consolidation
+    accData.matchingTerms[country] = [];
+    accData.clustersByTerms[country] = [];
+    accData.parentTopics[country] = [];
+    accData.searchSuggestions[country] = [];
+
+    // Update storage with cleared data
+    chrome.storage.local.set({ accumulatedData: accData }, () => {
+      console.log(`[Content] Data consolidation completed for ${country}`);
+      if (callback) callback();
+    });
+  });
+}
+
+function downloadConsolidatedCSV(data, filename) {
+  const blob = new Blob([data], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+
+
+================================================================================
+FILE 2/10: manifest.json
+File Name: manifest.json
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\manifest.json
+File Size: 723 bytes
+================================================================================
+
+{
+  "manifest_version": 3,
+  "name": "Ahrefs Keyword Scraper",
+  "version": "1.0",
+  "description": "Quick access to Ahrefs Keywords Explorer with CSV processing",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["https://hrefs.digitavision.com/*"],
+  "web_accessible_resources": [
+    {
+      "resources": ["input.csv", "xlsx.full.min.js"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Open Ahrefs Keywords Explorer"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://hrefs.digitavision.com/*"],
+      "js": ["content.js"]
+    }
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}
+
+
+
+================================================================================
+FILE 3/10: merge-files.ps1
+File Name: merge-files.ps1
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\merge-files.ps1
+File Size: 5309 bytes
+================================================================================
+
+# PowerShell script to merge all project files with their filenames into a single text output file
+
+$OutputFile = "merged_files_output.txt"
+$ExcludeFiles = @("merged_files_output.txt", "merge-files.js", "merge-files.ps1", "node_modules", ".git")
+$ExcludeExtensions = @(".png", ".jpg", ".jpeg", ".gif", ".ico", ".svg", ".webp", ".xlsx", ".xls", ".doc", ".docx", ".pdf", ".zip", ".rar", ".exe", ".dll", ".bin", ".woff", ".woff2", ".ttf", ".mp3", ".mp4", ".avi", ".mov", ".wav")
+$IncludeExtensions = @(".js", ".json", ".html", ".css", ".txt", ".md", ".xml", ".yaml", ".yml", ".ts", ".tsx", ".jsx", ".vue", ".py", ".java", ".cpp", ".c", ".h", ".hpp", ".cs", ".php", ".rb", ".go", ".rs", ".swift", ".kt", ".scala", ".sh", ".bat", ".ps1")
+
+function ShouldIncludeFile {
+    param([string]$FilePath)
+    
+    $FileName = Split-Path -Leaf $FilePath
+    $Extension = [System.IO.Path]::GetExtension($FilePath).ToLower()
+    
+    # Check exclude list
+    foreach ($excluded in $ExcludeFiles) {
+        if ($FileName -like "*$excluded*") {
+            return $false
+        }
+    }
+    
+    # Check binary extensions
+    if ($ExcludeExtensions -contains $Extension) {
+        return $false
+    }
+    
+    # Check include extensions
+    if ($Extension -and ($IncludeExtensions -contains $Extension)) {
+        return $true
+    }
+    
+    # Include files without extensions or known text files
+    $KnownTextFiles = @("manifest", "README", "LICENSE", ".gitignore", ".env")
+    foreach ($known in $KnownTextFiles) {
+        if ($FileName -like "*$known*") {
+            return $true
+        }
+    }
+    
+    return $true
+}
+
+function GetAllFiles {
+    param([string]$DirPath, [System.Collections.ArrayList]$ArrayOfFiles = @())
+    
+    try {
+        $Files = Get-ChildItem -Path $DirPath -File -Recurse -ErrorAction SilentlyContinue
+        
+        foreach ($File in $Files) {
+            if (ShouldIncludeFile $File.FullName) {
+                $ArrayOfFiles.Add($File.FullName) | Out-Null
+            }
+        }
+    }
+    catch {
+        Write-Warning "Could not process directory: $DirPath - $($_.Exception.Message)"
+    }
+    
+    return $ArrayOfFiles
+}
+
+# Main execution
+$ProjectRoot = Get-Location
+Write-Host "`n📁 Scanning directory: $ProjectRoot`n" -ForegroundColor Cyan
+
+$AllFiles = GetAllFiles -DirPath $ProjectRoot
+
+if ($AllFiles.Count -eq 0) {
+    Write-Host "❌ No files found to merge." -ForegroundColor Red
+    exit
+}
+
+Write-Host "✅ Found $($AllFiles.Count) file(s) to merge:`n" -ForegroundColor Green
+for ($i = 0; $i -lt $AllFiles.Count; $i++) {
+    $RelativePath = $AllFiles[$i].Replace($ProjectRoot.Path + "\", "").Replace($ProjectRoot.Path + "/", "")
+    Write-Host "  $($i + 1). $RelativePath" -ForegroundColor Gray
+}
+
+Write-Host "`n📝 Merging files into $OutputFile...`n" -ForegroundColor Cyan
+
+# Create output content
+$OutputContent = "=" * 80 + "`n"
+$OutputContent += "PROJECT FILES MERGED OUTPUT`n"
+$OutputContent += "Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`n"
+$OutputContent += "Project Root: $ProjectRoot`n"
+$OutputContent += "Total Files: $($AllFiles.Count)`n"
+$OutputContent += "=" * 80 + "`n`n"
+
+# Process each file
+for ($i = 0; $i -lt $AllFiles.Count; $i++) {
+    $FilePath = $AllFiles[$i]
+    $RelativePath = $FilePath.Replace($ProjectRoot.Path + "\", "").Replace($ProjectRoot.Path + "/", "")
+    $FileName = Split-Path -Leaf $FilePath
+    
+    try {
+        $FileContent = Get-Content -Path $FilePath -Raw -Encoding UTF8 -ErrorAction Stop
+        $FileSize = (Get-Item $FilePath).Length
+        
+        $OutputContent += "`n" + "=" * 80 + "`n"
+        $OutputContent += "FILE $($i + 1)/$($AllFiles.Count): $RelativePath`n"
+        $OutputContent += "File Name: $FileName`n"
+        $OutputContent += "Full Path: $FilePath`n"
+        $OutputContent += "File Size: $FileSize bytes`n"
+        $OutputContent += "=" * 80 + "`n`n"
+        $OutputContent += $FileContent
+        $OutputContent += "`n`n"
+        
+        Write-Host "  ✓ Processed: $RelativePath" -ForegroundColor Green
+    }
+    catch {
+        $OutputContent += "`n" + "=" * 80 + "`n"
+        $OutputContent += "FILE $($i + 1)/$($AllFiles.Count): $RelativePath`n"
+        $OutputContent += "[ERROR: Could not read file - $($_.Exception.Message)]`n"
+        $OutputContent += "=" * 80 + "`n`n"
+        
+        Write-Host "  ⚠ Error reading: $RelativePath - $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
+# Add footer
+$OutputContent += "`n" + "=" * 80 + "`n"
+$OutputContent += "END OF MERGED FILES`n"
+$OutputContent += "Total Files Merged: $($AllFiles.Count)`n"
+$OutputContent += "Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`n"
+$OutputContent += "=" * 80 + "`n"
+
+# Write output file
+try {
+    $OutputContent | Out-File -FilePath $OutputFile -Encoding UTF8 -NoNewline
+    $OutputSize = (Get-Item $OutputFile).Length
+    Write-Host "`n✅ Successfully merged $($AllFiles.Count) file(s) into $OutputFile" -ForegroundColor Green
+    Write-Host "📊 Output file size: $([math]::Round($OutputSize / 1KB, 2)) KB`n" -ForegroundColor Cyan
+}
+catch {
+    Write-Host "`n❌ Error writing output file: $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
+}
+
+
+
+
+================================================================================
+FILE 4/10: package-lock.json
+File Name: package-lock.json
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\package-lock.json
+File Size: 20908 bytes
+================================================================================
+
+{
+  "name": "AHREF KW SCRAPPER",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "dependencies": {
+        "jsdom": "^27.2.0"
+      }
+    },
+    "node_modules/@acemir/cssom": {
+      "version": "0.9.23",
+      "resolved": "https://registry.npmjs.org/@acemir/cssom/-/cssom-0.9.23.tgz",
+      "integrity": "sha512-2kJ1HxBKzPLbmhZpxBiTZggjtgCwKg1ma5RHShxvd6zgqhDEdEkzpiwe7jLkI2p2BrZvFCXIihdoMkl1H39VnA==",
+      "license": "MIT"
+    },
+    "node_modules/@asamuzakjp/css-color": {
+      "version": "4.0.5",
+      "resolved": "https://registry.npmjs.org/@asamuzakjp/css-color/-/css-color-4.0.5.tgz",
+      "integrity": "sha512-lMrXidNhPGsDjytDy11Vwlb6OIGrT3CmLg3VWNFyWkLWtijKl7xjvForlh8vuj0SHGjgl4qZEQzUmYTeQA2JFQ==",
+      "license": "MIT",
+      "dependencies": {
+        "@csstools/css-calc": "^2.1.4",
+        "@csstools/css-color-parser": "^3.1.0",
+        "@csstools/css-parser-algorithms": "^3.0.5",
+        "@csstools/css-tokenizer": "^3.0.4",
+        "lru-cache": "^11.2.1"
+      }
+    },
+    "node_modules/@asamuzakjp/dom-selector": {
+      "version": "6.7.4",
+      "resolved": "https://registry.npmjs.org/@asamuzakjp/dom-selector/-/dom-selector-6.7.4.tgz",
+      "integrity": "sha512-buQDjkm+wDPXd6c13534URWZqbz0RP5PAhXZ+LIoa5LgwInT9HVJvGIJivg75vi8I13CxDGdTnz+aY5YUJlIAA==",
+      "license": "MIT",
+      "dependencies": {
+        "@asamuzakjp/nwsapi": "^2.3.9",
+        "bidi-js": "^1.0.3",
+        "css-tree": "^3.1.0",
+        "is-potential-custom-element-name": "^1.0.1",
+        "lru-cache": "^11.2.2"
+      }
+    },
+    "node_modules/@asamuzakjp/nwsapi": {
+      "version": "2.3.9",
+      "resolved": "https://registry.npmjs.org/@asamuzakjp/nwsapi/-/nwsapi-2.3.9.tgz",
+      "integrity": "sha512-n8GuYSrI9bF7FFZ/SjhwevlHc8xaVlb/7HmHelnc/PZXBD2ZR49NnN9sMMuDdEGPeeRQ5d0hqlSlEpgCX3Wl0Q==",
+      "license": "MIT"
+    },
+    "node_modules/@csstools/color-helpers": {
+      "version": "5.1.0",
+      "resolved": "https://registry.npmjs.org/@csstools/color-helpers/-/color-helpers-5.1.0.tgz",
+      "integrity": "sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/csstools"
+        },
+        {
+          "type": "opencollective",
+          "url": "https://opencollective.com/csstools"
+        }
+      ],
+      "license": "MIT-0",
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@csstools/css-calc": {
+      "version": "2.1.4",
+      "resolved": "https://registry.npmjs.org/@csstools/css-calc/-/css-calc-2.1.4.tgz",
+      "integrity": "sha512-3N8oaj+0juUw/1H3YwmDDJXCgTB1gKU6Hc/bB502u9zR0q2vd786XJH9QfrKIEgFlZmhZiq6epXl4rHqhzsIgQ==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/csstools"
+        },
+        {
+          "type": "opencollective",
+          "url": "https://opencollective.com/csstools"
+        }
+      ],
+      "license": "MIT",
+      "engines": {
+        "node": ">=18"
+      },
+      "peerDependencies": {
+        "@csstools/css-parser-algorithms": "^3.0.5",
+        "@csstools/css-tokenizer": "^3.0.4"
+      }
+    },
+    "node_modules/@csstools/css-color-parser": {
+      "version": "3.1.0",
+      "resolved": "https://registry.npmjs.org/@csstools/css-color-parser/-/css-color-parser-3.1.0.tgz",
+      "integrity": "sha512-nbtKwh3a6xNVIp/VRuXV64yTKnb1IjTAEEh3irzS+HkKjAOYLTGNb9pmVNntZ8iVBHcWDA2Dof0QtPgFI1BaTA==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/csstools"
+        },
+        {
+          "type": "opencollective",
+          "url": "https://opencollective.com/csstools"
+        }
+      ],
+      "license": "MIT",
+      "dependencies": {
+        "@csstools/color-helpers": "^5.1.0",
+        "@csstools/css-calc": "^2.1.4"
+      },
+      "engines": {
+        "node": ">=18"
+      },
+      "peerDependencies": {
+        "@csstools/css-parser-algorithms": "^3.0.5",
+        "@csstools/css-tokenizer": "^3.0.4"
+      }
+    },
+    "node_modules/@csstools/css-parser-algorithms": {
+      "version": "3.0.5",
+      "resolved": "https://registry.npmjs.org/@csstools/css-parser-algorithms/-/css-parser-algorithms-3.0.5.tgz",
+      "integrity": "sha512-DaDeUkXZKjdGhgYaHNJTV9pV7Y9B3b644jCLs9Upc3VeNGg6LWARAT6O+Q+/COo+2gg/bM5rhpMAtf70WqfBdQ==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/csstools"
+        },
+        {
+          "type": "opencollective",
+          "url": "https://opencollective.com/csstools"
+        }
+      ],
+      "license": "MIT",
+      "engines": {
+        "node": ">=18"
+      },
+      "peerDependencies": {
+        "@csstools/css-tokenizer": "^3.0.4"
+      }
+    },
+    "node_modules/@csstools/css-syntax-patches-for-csstree": {
+      "version": "1.0.16",
+      "resolved": "https://registry.npmjs.org/@csstools/css-syntax-patches-for-csstree/-/css-syntax-patches-for-csstree-1.0.16.tgz",
+      "integrity": "sha512-2SpS4/UaWQaGpBINyG5ZuCHnUDeVByOhvbkARwfmnfxDvTaj80yOI1cD8Tw93ICV5Fx4fnyDKWQZI1CDtcWyUg==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/csstools"
+        },
+        {
+          "type": "opencollective",
+          "url": "https://opencollective.com/csstools"
+        }
+      ],
+      "license": "MIT-0",
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@csstools/css-tokenizer": {
+      "version": "3.0.4",
+      "resolved": "https://registry.npmjs.org/@csstools/css-tokenizer/-/css-tokenizer-3.0.4.tgz",
+      "integrity": "sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/csstools"
+        },
+        {
+          "type": "opencollective",
+          "url": "https://opencollective.com/csstools"
+        }
+      ],
+      "license": "MIT",
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/agent-base": {
+      "version": "7.1.4",
+      "resolved": "https://registry.npmjs.org/agent-base/-/agent-base-7.1.4.tgz",
+      "integrity": "sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">= 14"
+      }
+    },
+    "node_modules/bidi-js": {
+      "version": "1.0.3",
+      "resolved": "https://registry.npmjs.org/bidi-js/-/bidi-js-1.0.3.tgz",
+      "integrity": "sha512-RKshQI1R3YQ+n9YJz2QQ147P66ELpa1FQEg20Dk8oW9t2KgLbpDLLp9aGZ7y8WHSshDknG0bknqGw5/tyCs5tw==",
+      "license": "MIT",
+      "dependencies": {
+        "require-from-string": "^2.0.2"
+      }
+    },
+    "node_modules/css-tree": {
+      "version": "3.1.0",
+      "resolved": "https://registry.npmjs.org/css-tree/-/css-tree-3.1.0.tgz",
+      "integrity": "sha512-0eW44TGN5SQXU1mWSkKwFstI/22X2bG1nYzZTYMAWjylYURhse752YgbE4Cx46AC+bAvI+/dYTPRk1LqSUnu6w==",
+      "license": "MIT",
+      "dependencies": {
+        "mdn-data": "2.12.2",
+        "source-map-js": "^1.0.1"
+      },
+      "engines": {
+        "node": "^10 || ^12.20.0 || ^14.13.0 || >=15.0.0"
+      }
+    },
+    "node_modules/cssstyle": {
+      "version": "5.3.3",
+      "resolved": "https://registry.npmjs.org/cssstyle/-/cssstyle-5.3.3.tgz",
+      "integrity": "sha512-OytmFH+13/QXONJcC75QNdMtKpceNk3u8ThBjyyYjkEcy/ekBwR1mMAuNvi3gdBPW3N5TlCzQ0WZw8H0lN/bDw==",
+      "license": "MIT",
+      "dependencies": {
+        "@asamuzakjp/css-color": "^4.0.3",
+        "@csstools/css-syntax-patches-for-csstree": "^1.0.14",
+        "css-tree": "^3.1.0"
+      },
+      "engines": {
+        "node": ">=20"
+      }
+    },
+    "node_modules/data-urls": {
+      "version": "6.0.0",
+      "resolved": "https://registry.npmjs.org/data-urls/-/data-urls-6.0.0.tgz",
+      "integrity": "sha512-BnBS08aLUM+DKamupXs3w2tJJoqU+AkaE/+6vQxi/G/DPmIZFJJp9Dkb1kM03AZx8ADehDUZgsNxju3mPXZYIA==",
+      "license": "MIT",
+      "dependencies": {
+        "whatwg-mimetype": "^4.0.0",
+        "whatwg-url": "^15.0.0"
+      },
+      "engines": {
+        "node": ">=20"
+      }
+    },
+    "node_modules/debug": {
+      "version": "4.4.3",
+      "resolved": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz",
+      "integrity": "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==",
+      "license": "MIT",
+      "dependencies": {
+        "ms": "^2.1.3"
+      },
+      "engines": {
+        "node": ">=6.0"
+      },
+      "peerDependenciesMeta": {
+        "supports-color": {
+          "optional": true
+        }
+      }
+    },
+    "node_modules/decimal.js": {
+      "version": "10.6.0",
+      "resolved": "https://registry.npmjs.org/decimal.js/-/decimal.js-10.6.0.tgz",
+      "integrity": "sha512-YpgQiITW3JXGntzdUmyUR1V812Hn8T1YVXhCu+wO3OpS4eU9l4YdD3qjyiKdV6mvV29zapkMeD390UVEf2lkUg==",
+      "license": "MIT"
+    },
+    "node_modules/entities": {
+      "version": "6.0.1",
+      "resolved": "https://registry.npmjs.org/entities/-/entities-6.0.1.tgz",
+      "integrity": "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==",
+      "license": "BSD-2-Clause",
+      "engines": {
+        "node": ">=0.12"
+      },
+      "funding": {
+        "url": "https://github.com/fb55/entities?sponsor=1"
+      }
+    },
+    "node_modules/html-encoding-sniffer": {
+      "version": "4.0.0",
+      "resolved": "https://registry.npmjs.org/html-encoding-sniffer/-/html-encoding-sniffer-4.0.0.tgz",
+      "integrity": "sha512-Y22oTqIU4uuPgEemfz7NDJz6OeKf12Lsu+QC+s3BVpda64lTiMYCyGwg5ki4vFxkMwQdeZDl2adZoqUgdFuTgQ==",
+      "license": "MIT",
+      "dependencies": {
+        "whatwg-encoding": "^3.1.1"
+      },
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/http-proxy-agent": {
+      "version": "7.0.2",
+      "resolved": "https://registry.npmjs.org/http-proxy-agent/-/http-proxy-agent-7.0.2.tgz",
+      "integrity": "sha512-T1gkAiYYDWYx3V5Bmyu7HcfcvL7mUrTWiM6yOfa3PIphViJ/gFPbvidQ+veqSOHci/PxBcDabeUNCzpOODJZig==",
+      "license": "MIT",
+      "dependencies": {
+        "agent-base": "^7.1.0",
+        "debug": "^4.3.4"
+      },
+      "engines": {
+        "node": ">= 14"
+      }
+    },
+    "node_modules/https-proxy-agent": {
+      "version": "7.0.6",
+      "resolved": "https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-7.0.6.tgz",
+      "integrity": "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==",
+      "license": "MIT",
+      "dependencies": {
+        "agent-base": "^7.1.2",
+        "debug": "4"
+      },
+      "engines": {
+        "node": ">= 14"
+      }
+    },
+    "node_modules/iconv-lite": {
+      "version": "0.6.3",
+      "resolved": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.6.3.tgz",
+      "integrity": "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==",
+      "license": "MIT",
+      "dependencies": {
+        "safer-buffer": ">= 2.1.2 < 3.0.0"
+      },
+      "engines": {
+        "node": ">=0.10.0"
+      }
+    },
+    "node_modules/is-potential-custom-element-name": {
+      "version": "1.0.1",
+      "resolved": "https://registry.npmjs.org/is-potential-custom-element-name/-/is-potential-custom-element-name-1.0.1.tgz",
+      "integrity": "sha512-bCYeRA2rVibKZd+s2625gGnGF/t7DSqDs4dP7CrLA1m7jKWz6pps0LpYLJN8Q64HtmPKJ1hrN3nzPNKFEKOUiQ==",
+      "license": "MIT"
+    },
+    "node_modules/jsdom": {
+      "version": "27.2.0",
+      "resolved": "https://registry.npmjs.org/jsdom/-/jsdom-27.2.0.tgz",
+      "integrity": "sha512-454TI39PeRDW1LgpyLPyURtB4Zx1tklSr6+OFOipsxGUH1WMTvk6C65JQdrj455+DP2uJ1+veBEHTGFKWVLFoA==",
+      "license": "MIT",
+      "dependencies": {
+        "@acemir/cssom": "^0.9.23",
+        "@asamuzakjp/dom-selector": "^6.7.4",
+        "cssstyle": "^5.3.3",
+        "data-urls": "^6.0.0",
+        "decimal.js": "^10.6.0",
+        "html-encoding-sniffer": "^4.0.0",
+        "http-proxy-agent": "^7.0.2",
+        "https-proxy-agent": "^7.0.6",
+        "is-potential-custom-element-name": "^1.0.1",
+        "parse5": "^8.0.0",
+        "saxes": "^6.0.0",
+        "symbol-tree": "^3.2.4",
+        "tough-cookie": "^6.0.0",
+        "w3c-xmlserializer": "^5.0.0",
+        "webidl-conversions": "^8.0.0",
+        "whatwg-encoding": "^3.1.1",
+        "whatwg-mimetype": "^4.0.0",
+        "whatwg-url": "^15.1.0",
+        "ws": "^8.18.3",
+        "xml-name-validator": "^5.0.0"
+      },
+      "engines": {
+        "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
+      },
+      "peerDependencies": {
+        "canvas": "^3.0.0"
+      },
+      "peerDependenciesMeta": {
+        "canvas": {
+          "optional": true
+        }
+      }
+    },
+    "node_modules/lru-cache": {
+      "version": "11.2.2",
+      "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-11.2.2.tgz",
+      "integrity": "sha512-F9ODfyqML2coTIsQpSkRHnLSZMtkU8Q+mSfcaIyKwy58u+8k5nvAYeiNhsyMARvzNcXJ9QfWVrcPsC9e9rAxtg==",
+      "license": "ISC",
+      "engines": {
+        "node": "20 || >=22"
+      }
+    },
+    "node_modules/mdn-data": {
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/mdn-data/-/mdn-data-2.12.2.tgz",
+      "integrity": "sha512-IEn+pegP1aManZuckezWCO+XZQDplx1366JoVhTpMpBB1sPey/SbveZQUosKiKiGYjg1wH4pMlNgXbCiYgihQA==",
+      "license": "CC0-1.0"
+    },
+    "node_modules/ms": {
+      "version": "2.1.3",
+      "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+      "integrity": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==",
+      "license": "MIT"
+    },
+    "node_modules/parse5": {
+      "version": "8.0.0",
+      "resolved": "https://registry.npmjs.org/parse5/-/parse5-8.0.0.tgz",
+      "integrity": "sha512-9m4m5GSgXjL4AjumKzq1Fgfp3Z8rsvjRNbnkVwfu2ImRqE5D0LnY2QfDen18FSY9C573YU5XxSapdHZTZ2WolA==",
+      "license": "MIT",
+      "dependencies": {
+        "entities": "^6.0.0"
+      },
+      "funding": {
+        "url": "https://github.com/inikulin/parse5?sponsor=1"
+      }
+    },
+    "node_modules/punycode": {
+      "version": "2.3.1",
+      "resolved": "https://registry.npmjs.org/punycode/-/punycode-2.3.1.tgz",
+      "integrity": "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==",
+      "license": "MIT",
+      "engines": {
+        "node": ">=6"
+      }
+    },
+    "node_modules/require-from-string": {
+      "version": "2.0.2",
+      "resolved": "https://registry.npmjs.org/require-from-string/-/require-from-string-2.0.2.tgz",
+      "integrity": "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==",
+      "license": "MIT",
+      "engines": {
+        "node": ">=0.10.0"
+      }
+    },
+    "node_modules/safer-buffer": {
+      "version": "2.1.2",
+      "resolved": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
+      "integrity": "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==",
+      "license": "MIT"
+    },
+    "node_modules/saxes": {
+      "version": "6.0.0",
+      "resolved": "https://registry.npmjs.org/saxes/-/saxes-6.0.0.tgz",
+      "integrity": "sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==",
+      "license": "ISC",
+      "dependencies": {
+        "xmlchars": "^2.2.0"
+      },
+      "engines": {
+        "node": ">=v12.22.7"
+      }
+    },
+    "node_modules/source-map-js": {
+      "version": "1.2.1",
+      "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.1.tgz",
+      "integrity": "sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==",
+      "license": "BSD-3-Clause",
+      "engines": {
+        "node": ">=0.10.0"
+      }
+    },
+    "node_modules/symbol-tree": {
+      "version": "3.2.4",
+      "resolved": "https://registry.npmjs.org/symbol-tree/-/symbol-tree-3.2.4.tgz",
+      "integrity": "sha512-9QNk5KwDF+Bvz+PyObkmSYjI5ksVUYtjW7AU22r2NKcfLJcXp96hkDWU3+XndOsUb+AQ9QhfzfCT2O+CNWT5Tw==",
+      "license": "MIT"
+    },
+    "node_modules/tldts": {
+      "version": "7.0.17",
+      "resolved": "https://registry.npmjs.org/tldts/-/tldts-7.0.17.tgz",
+      "integrity": "sha512-Y1KQBgDd/NUc+LfOtKS6mNsC9CCaH+m2P1RoIZy7RAPo3C3/t8X45+zgut31cRZtZ3xKPjfn3TkGTrctC2TQIQ==",
+      "license": "MIT",
+      "dependencies": {
+        "tldts-core": "^7.0.17"
+      },
+      "bin": {
+        "tldts": "bin/cli.js"
+      }
+    },
+    "node_modules/tldts-core": {
+      "version": "7.0.17",
+      "resolved": "https://registry.npmjs.org/tldts-core/-/tldts-core-7.0.17.tgz",
+      "integrity": "sha512-DieYoGrP78PWKsrXr8MZwtQ7GLCUeLxihtjC1jZsW1DnvSMdKPitJSe8OSYDM2u5H6g3kWJZpePqkp43TfLh0g==",
+      "license": "MIT"
+    },
+    "node_modules/tough-cookie": {
+      "version": "6.0.0",
+      "resolved": "https://registry.npmjs.org/tough-cookie/-/tough-cookie-6.0.0.tgz",
+      "integrity": "sha512-kXuRi1mtaKMrsLUxz3sQYvVl37B0Ns6MzfrtV5DvJceE9bPyspOqk9xxv7XbZWcfLWbFmm997vl83qUWVJA64w==",
+      "license": "BSD-3-Clause",
+      "dependencies": {
+        "tldts": "^7.0.5"
+      },
+      "engines": {
+        "node": ">=16"
+      }
+    },
+    "node_modules/tr46": {
+      "version": "6.0.0",
+      "resolved": "https://registry.npmjs.org/tr46/-/tr46-6.0.0.tgz",
+      "integrity": "sha512-bLVMLPtstlZ4iMQHpFHTR7GAGj2jxi8Dg0s2h2MafAE4uSWF98FC/3MomU51iQAMf8/qDUbKWf5GxuvvVcXEhw==",
+      "license": "MIT",
+      "dependencies": {
+        "punycode": "^2.3.1"
+      },
+      "engines": {
+        "node": ">=20"
+      }
+    },
+    "node_modules/w3c-xmlserializer": {
+      "version": "5.0.0",
+      "resolved": "https://registry.npmjs.org/w3c-xmlserializer/-/w3c-xmlserializer-5.0.0.tgz",
+      "integrity": "sha512-o8qghlI8NZHU1lLPrpi2+Uq7abh4GGPpYANlalzWxyWteJOCsr/P+oPBA49TOLu5FTZO4d3F9MnWJfiMo4BkmA==",
+      "license": "MIT",
+      "dependencies": {
+        "xml-name-validator": "^5.0.0"
+      },
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/webidl-conversions": {
+      "version": "8.0.0",
+      "resolved": "https://registry.npmjs.org/webidl-conversions/-/webidl-conversions-8.0.0.tgz",
+      "integrity": "sha512-n4W4YFyz5JzOfQeA8oN7dUYpR+MBP3PIUsn2jLjWXwK5ASUzt0Jc/A5sAUZoCYFJRGF0FBKJ+1JjN43rNdsQzA==",
+      "license": "BSD-2-Clause",
+      "engines": {
+        "node": ">=20"
+      }
+    },
+    "node_modules/whatwg-encoding": {
+      "version": "3.1.1",
+      "resolved": "https://registry.npmjs.org/whatwg-encoding/-/whatwg-encoding-3.1.1.tgz",
+      "integrity": "sha512-6qN4hJdMwfYBtE3YBTTHhoeuUrDBPZmbQaxWAqSALV/MeEnR5z1xd8UKud2RAkFoPkmB+hli1TZSnyi84xz1vQ==",
+      "license": "MIT",
+      "dependencies": {
+        "iconv-lite": "0.6.3"
+      },
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/whatwg-mimetype": {
+      "version": "4.0.0",
+      "resolved": "https://registry.npmjs.org/whatwg-mimetype/-/whatwg-mimetype-4.0.0.tgz",
+      "integrity": "sha512-QaKxh0eNIi2mE9p2vEdzfagOKHCcj1pJ56EEHGQOVxp8r9/iszLUUV7v89x9O1p/T+NlTM5W7jW6+cz4Fq1YVg==",
+      "license": "MIT",
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/whatwg-url": {
+      "version": "15.1.0",
+      "resolved": "https://registry.npmjs.org/whatwg-url/-/whatwg-url-15.1.0.tgz",
+      "integrity": "sha512-2ytDk0kiEj/yu90JOAp44PVPUkO9+jVhyf+SybKlRHSDlvOOZhdPIrr7xTH64l4WixO2cP+wQIcgujkGBPPz6g==",
+      "license": "MIT",
+      "dependencies": {
+        "tr46": "^6.0.0",
+        "webidl-conversions": "^8.0.0"
+      },
+      "engines": {
+        "node": ">=20"
+      }
+    },
+    "node_modules/ws": {
+      "version": "8.18.3",
+      "resolved": "https://registry.npmjs.org/ws/-/ws-8.18.3.tgz",
+      "integrity": "sha512-PEIGCY5tSlUt50cqyMXfCzX+oOPqN0vuGqWzbcJ2xvnkzkq46oOpz7dQaTDBdfICb4N14+GARUDw2XV2N4tvzg==",
+      "license": "MIT",
+      "engines": {
+        "node": ">=10.0.0"
+      },
+      "peerDependencies": {
+        "bufferutil": "^4.0.1",
+        "utf-8-validate": ">=5.0.2"
+      },
+      "peerDependenciesMeta": {
+        "bufferutil": {
+          "optional": true
+        },
+        "utf-8-validate": {
+          "optional": true
+        }
+      }
+    },
+    "node_modules/xml-name-validator": {
+      "version": "5.0.0",
+      "resolved": "https://registry.npmjs.org/xml-name-validator/-/xml-name-validator-5.0.0.tgz",
+      "integrity": "sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==",
+      "license": "Apache-2.0",
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/xmlchars": {
+      "version": "2.2.0",
+      "resolved": "https://registry.npmjs.org/xmlchars/-/xmlchars-2.2.0.tgz",
+      "integrity": "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==",
+      "license": "MIT"
+    }
+  }
+}
+
+
+
+================================================================================
+FILE 5/10: package.json
+File Name: package.json
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\package.json
+File Size: 74 bytes
+================================================================================
+
+{
+  "dependencies": {
+    "jsdom": "^27.2.0",
+    "xlsx": "^0.18.5"
+  }
+}
+
+
+
+================================================================================
+FILE 6/10: popup.css
+File Name: popup.css
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\popup.css
+File Size: 1660 bytes
+================================================================================
+
+body {
+  width: 350px;
+  padding: 10px;
+  font-family: Arial, sans-serif;
+  background-color: #f5f5f5;
+}
+
+.container {
+  text-align: left;
+}
+
+h1 {
+  color: #333;
+  font-size: 18px;
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+h2 {
+  color: #444;
+  font-size: 16px;
+  margin-top: 15px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #ddd;
+  padding-bottom: 5px;
+}
+
+h3 {
+  color: #555;
+  font-size: 14px;
+  margin-top: 15px;
+  margin-bottom: 5px;
+}
+
+.section {
+  margin-bottom: 15px;
+}
+
+button {
+  background-color: #007bff;
+  color: white;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background-color 0.3s;
+  width: 100%;
+  margin-top: 5px;
+}
+
+button:hover {
+  background-color: #0056b3;
+}
+
+.file-input-container {
+  margin-bottom: 10px;
+}
+
+label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+  color: #555;
+}
+
+input[type="file"] {
+  width: 100%;
+  padding: 5px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.status {
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  background-color: #e9ecef;
+  color: #495057;
+  min-height: 20px;
+}
+
+.instructions {
+  margin-top: 15px;
+  padding: 10px;
+  background-color: #e9f7fe;
+  border-radius: 4px;
+  border-left: 4px solid #007bff;
+}
+
+.instructions ol {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: #495057;
+}
+
+.instructions li {
+  margin-bottom: 5px;
+}
+
+#downloadExcel {
+  background-color: #28a745;
+  margin-top: 10px;
+}
+
+#downloadExcel:hover {
+  background-color: #218838;
+}
+
+#downloadExcel:disabled {
+  background-color: #6c757d;
+  cursor: not-allowed;
+}
+
+
+
+================================================================================
+FILE 7/10: popup.html
+File Name: popup.html
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\popup.html
+File Size: 860 bytes
+================================================================================
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Ahrefs Keyword Scraper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Ahrefs Keyword Scraper</h1>
+    
+    <div class="section">
+      <button id="openAhrefs">Process CSV & Open Ahrefs</button>
+      <button id="downloadExcel">Download Latest Excel</button>
+      <div id="status" class="status"></div>
+    </div>
+    
+    <div class="instructions">
+      <h3>Instructions:</h3>
+      <ol>
+        <li>Make sure input.csv is in the extension directory</li>
+        <li>Click "Process CSV & Open Ahrefs" to process keywords</li>
+        <li>The extension will automatically open Ahrefs Keywords Explorer</li>
+        <li>The first group of keywords will be automatically filled in</li>
+      </ol>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
+
+
+
+================================================================================
+FILE 8/10: popup.js
+File Name: popup.js
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\popup.js
+File Size: 6756 bytes
+================================================================================
+
+document.addEventListener('DOMContentLoaded', function() {
+  const openAhrefsButton = document.getElementById('openAhrefs');
+  const downloadExcelButton = document.getElementById('downloadExcel');
+  const statusDiv = document.getElementById('status');
+  
+  // Open Ahrefs page and process CSV
+  openAhrefsButton.addEventListener('click', function() {
+    statusDiv.textContent = 'Processing CSV file...';
+    
+    // Read the input.csv file from the extension directory
+    fetch(chrome.runtime.getURL('input.csv'))
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('CSV file not found');
+        }
+        return response.text();
+      })
+      .then(csvData => {
+        try {
+          const groupedKeywords = processCSV(csvData);
+          
+          // Store the processed data for later use
+          chrome.storage.local.set({ 
+            groupedKeywords: groupedKeywords,
+            currentCountryIndex: 0,
+            currentGroupIndex: 0
+          }, function() {
+            statusDiv.textContent = 'CSV processed successfully! Opening Ahrefs page...';
+            
+            // Open Ahrefs page with the first country's URL
+            const countries = Object.keys(groupedKeywords);
+            const firstCountry = countries[0];
+            const countryCode = getCountryCode(firstCountry);
+            chrome.tabs.create({url: `https://hrefs.digitavision.com/keywords-explorer/google/${countryCode}/overview`});
+          });
+        } catch (error) {
+          statusDiv.textContent = `Error processing CSV: ${error.message}`;
+        }
+      })
+      .catch(error => {
+        statusDiv.textContent = `Error reading CSV file: ${error.message}`;
+      });
+  });
+
+  // Download Excel button event listener
+  downloadExcelButton.addEventListener('click', function() {
+    console.log('[Popup] Download Excel button clicked');
+    chrome.storage.local.get(['excelData', 'currentCountryIndex', 'groupedKeywords'], function(data) {
+      if (data.excelData && data.excelData.keywordData && data.excelData.parentTopicData) {
+        console.log('[Popup] Excel data found, starting download');
+        statusDiv.textContent = 'Downloading Excel file...';
+        
+        const countries = Object.keys(data.groupedKeywords || {});
+        const country = countries[data.currentCountryIndex || 0];
+        
+        loadXLSXLibraryForPopup().then(XLSX => {
+          const wb = XLSX.utils.book_new();
+          
+          const ws1 = XLSX.utils.aoa_to_sheet(
+            data.excelData.keywordData.split('\n').map(row => row.split(','))
+          );
+          XLSX.utils.book_append_sheet(wb, ws1, 'Keywords');
+          
+          const ws2 = XLSX.utils.aoa_to_sheet(
+            data.excelData.parentTopicData.split('\n').map(row => row.split(','))
+          );
+          XLSX.utils.book_append_sheet(wb, ws2, 'Parent Topics');
+          
+          const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
+          
+          const buf = new ArrayBuffer(wbout.length);
+          const view = new Uint8Array(buf);
+          for (let i = 0; i < wbout.length; i++) {
+            view[i] = wbout.charCodeAt(i) & 0xff;
+          }
+          
+          const blob = new Blob([buf], { type: 'application/octet-stream' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${country}_keywords.xlsx`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          
+          console.log('[Popup] Excel file downloaded successfully');
+          statusDiv.textContent = 'Excel file downloaded successfully!';
+        });
+      } else {
+        console.log('[Popup] No Excel data available');
+        statusDiv.textContent = 'No Excel data available. Process keywords first.';
+      }
+    });
+  });
+});
+
+// Function to process CSV and group keywords by country in sets of 5
+function processCSV(csvData) {
+  const lines = csvData.split('\n').filter(line => line.trim());
+  const headers = lines[0].split(',').map(h => h.trim());
+  
+  // Skip header line and process data
+  const data = lines.slice(1).map(line => {
+    const values = line.split(',').map(v => v.trim());
+    return {
+      country: values[0],
+      keyword: values[1]
+    };
+  }).filter(item => item.country && item.keyword);
+  
+  // Group by country
+  const groupedByCountry = {};
+  data.forEach(item => {
+    if (!groupedByCountry[item.country]) {
+      groupedByCountry[item.country] = [];
+    }
+    groupedByCountry[item.country].push(item.keyword);
+  });
+  
+  // Split each country's keywords into groups of 5
+  const result = {};
+  Object.keys(groupedByCountry).forEach(country => {
+    const keywords = groupedByCountry[country];
+    const groups = [];
+    
+    for (let i = 0; i < keywords.length; i += 5) {
+      groups.push(keywords.slice(i, i + 5));
+    }
+    
+    result[country] = groups;
+  });
+  
+  console.log('Grouped Keywords:', JSON.stringify(result, null, 2));
+  return result;
+}
+
+function getCountryCode(country) {
+  const countryMap = {
+    'malaysia': 'my', 'singapore': 'sg', 'indonesia': 'id', 'thailand': 'th',
+    'philippines': 'ph', 'vietnam': 'vn', 'brunei': 'bn', 'myanmar': 'mm',
+    'cambodia': 'kh', 'laos': 'la', 'india': 'in', 'pakistan': 'pk',
+    'bangladesh': 'bd', 'sri lanka': 'lk', 'nepal': 'np', 'bhutan': 'bt',
+    'maldives': 'mv', 'afghanistan': 'af', 'australia': 'au', 'new zealand': 'nz',
+    'united states': 'us', 'united kingdom': 'gb', 'canada': 'ca', 'germany': 'de',
+    'france': 'fr', 'spain': 'es', 'italy': 'it', 'netherlands': 'nl',
+    'belgium': 'be', 'switzerland': 'ch', 'austria': 'at', 'sweden': 'se',
+    'norway': 'no', 'denmark': 'dk', 'finland': 'fi', 'poland': 'pl',
+    'czech republic': 'cz', 'hungary': 'hu', 'romania': 'ro', 'turkey': 'tr',
+    'saudi arabia': 'sa', 'uae': 'ae', 'egypt': 'eg', 'south africa': 'za',
+    'brazil': 'br', 'mexico': 'mx', 'argentina': 'ar', 'chile': 'cl',
+    'colombia': 'co', 'peru': 'pe', 'japan': 'jp', 'south korea': 'kr',
+    'china': 'cn', 'hong kong': 'hk', 'taiwan': 'tw'
+  };
+  return countryMap[country.toLowerCase()] || 'my';
+}
+
+function loadXLSXLibraryForPopup() {
+  if (window.XLSX) {
+    console.log('[Popup] XLSX library already loaded');
+    return Promise.resolve(window.XLSX);
+  }
+  console.log('[Popup] Loading XLSX library');
+  const script = document.createElement('script');
+  script.src = chrome.runtime.getURL('xlsx.full.min.js');
+  document.head.appendChild(script);
+  return new Promise((resolve) => {
+    script.onload = () => {
+      console.log('[Popup] XLSX library loaded successfully');
+      resolve(window.XLSX);
+    };
+  });
+}
+
+
+
+================================================================================
+FILE 9/10: README.md
+File Name: README.md
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\README.md
+File Size: 3358 bytes
+================================================================================
+
+# Ahrefs Keyword Scraper Chrome Extension
+
+A Chrome extension that provides quick access to Ahrefs Keywords Explorer with automated CSV processing capabilities.
+
+## Features
+
+- Automatic CSV file processing from extension directory
+- Automatic grouping of keywords by country in sets of 5
+- Automatic filling of keywords in the Ahrefs interface
+- Dynamic country selection
+- One-click operation
+
+## Installation
+
+1. Clone or download this repository to your local machine.
+2. Open Google Chrome and navigate to `chrome://extensions/`.
+3. Enable "Developer mode" using the toggle in the top right corner.
+4. Click on "Load unpacked" and select the directory containing the extension files.
+5. The extension should now appear in your extensions list and in the Chrome toolbar.
+
+## Usage
+
+### CSV File Format
+
+Your input.csv file should have two columns:
+- Column 1: Country name
+- Column 2: Keyword
+
+Example:
+```
+country,keyword
+Malaysia,waktu solat
+Malaysia,prayer times
+Indonesia,waktu sholat
+Indonesia,prayer times
+```
+
+### Processing Steps
+
+1. Make sure your input.csv file is in the extension directory.
+2. Click on the extension icon in the Chrome toolbar.
+3. Click "Process CSV & Open Ahrefs".
+4. The extension will:
+   - Read and process the input.csv file
+   - Group keywords by country in sets of 5
+   - Open the Ahrefs Keywords Explorer page
+   - Automatically fill in the first group of keywords
+   - Select the appropriate country from the dropdown
+
+## Files Structure
+
+```
+├── manifest.json      # Extension configuration
+├── popup.html         # Extension popup interface
+├── popup.js           # JavaScript functionality for popup
+├── popup.css          # Styling for the popup
+├── content.js         # Content script for Ahrefs page interaction
+├── input.csv          # Input file with country and keyword data
+├── icon.svg           # Extension icon (SVG format)
+└── README.md          # This file
+```
+
+## Icon Setup
+
+The extension references PNG icons (icon16.png, icon48.png, icon128.png) in the manifest.json file. Currently, an SVG icon is provided. To complete the setup:
+
+1. Convert the icon.svg file to PNG format in the required sizes (16x16, 48x48, 128x128 pixels).
+2. Save them as icon16.png, icon48.png, and icon128.png respectively.
+3. Place these files in the extension directory.
+
+## How It Works
+
+1. The extension reads the input.csv file from the extension directory.
+2. It groups keywords by country and splits them into groups of 5.
+3. When you click "Process CSV & Open Ahrefs":
+   - The extension processes the CSV file
+   - It opens the Ahrefs Keywords Explorer page
+   - It automatically fills the textarea with the first group of comma-separated keywords
+   - It attempts to select the appropriate country from the dropdown
+
+## Troubleshooting
+
+- If the country selection doesn't work automatically, you may need to select it manually.
+- Make sure your input.csv file is in the extension directory with the correct format.
+- The extension works best on the Ahrefs Keywords Explorer page at the specified URL.
+- Check the browser console for any error messages if the extension doesn't work as expected.
+
+## License
+
+This project is open source and available under the MIT License.
+
+
+
+================================================================================
+FILE 10/10: README_FLOW.md
+File Name: README_FLOW.md
+Full Path: D:\0. KHALID\EXTENSIONS\AHREF KW SCRAPPER\README_FLOW.md
+File Size: 4345 bytes
+================================================================================
+
+# Ahrefs Keyword Scraper - Complete Flow
+
+## Overview
+This extension now implements a complete flow for scraping keyword data from Ahrefs, with proper data accumulation and country-level consolidation.
+
+## How It Works
+
+### 1. Initial Setup
+- The extension reads the `input.csv` file and groups keywords by country in sets of 5
+- It initializes an accumulated data structure to track all collected data
+
+### 2. Processing Flow
+For each country:
+1. Navigate to the initial Ahrefs page for that country
+2. Process each group of 5 keywords:
+   - Paste the keywords into the search field
+   - Navigate to the matching terms page
+   - Extract data from matching terms, clusters by terms, and parent topic tabs
+   - Navigate to the search suggestions page
+   - Extract data from search suggestions
+   - Append all extracted data to the accumulated data structure
+3. When all groups for a country are processed:
+   - Consolidate all accumulated data into comprehensive CSV files
+   - Download the final CSV files for that country
+   - Clear the accumulated data for that country
+   - Move to the next country
+
+### 3. Final Output
+For each country, the extension generates 4 CSV files:
+- `{country}_matching_terms.csv` - Data from the matching terms page
+- `{country}_clusters_by_terms.csv` - Data from the clusters by terms tab
+- `{country}_parent_topics.csv` - Data from the parent topics tab
+- `{country}_search_suggestions.csv` - Data from the search suggestions page
+
+## How to Use
+
+1. **Prepare your input.csv file**
+   - Format: `country,keyword` (one keyword per line)
+   - Example:
+     ```
+     country,keyword
+     Indonesia,waktu sholat
+     Indonesia,prayer times
+     Malaysia,waktu solat
+     Malaysia,prayer times
+     ```
+
+2. **Load the extension in Chrome**
+   - Open Chrome Extensions page
+   - Enable Developer mode
+   - Load unpacked extension from the project directory
+
+3. **Start the scraping process**
+   - Click the extension icon
+   - Click "Open Ahrefs and Process CSV"
+   - The extension will automatically process all countries and keyword groups
+
+4. **Monitor progress**
+   - Check the browser console for progress updates
+   - The extension will log each step of the process
+   - CSV files will be downloaded automatically when each country is completed
+
+## Testing
+
+To test the flow:
+1. Open the browser console on the Ahrefs page
+2. Copy and paste the contents of `test_flow.js`
+3. Run the script to verify all components are working correctly
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Extension not loading**
+   - Check if all files are in the correct directory
+   - Verify the manifest.json is valid
+
+2. **Data not being collected**
+   - Check the browser console for error messages
+   - Verify the selectors are still valid (Ahrefs may update their UI)
+
+3. **CSV files not downloading**
+   - Check if the browser is blocking downloads
+   - Verify the accumulated data structure is properly initialized
+
+### Debug Mode
+
+To enable debug mode:
+1. Open the browser console
+2. Look for log messages prefixed with `[Content]`
+3. These messages will show the current state of the scraper
+
+## Technical Details
+
+### Data Structure
+The extension uses Chrome storage to track:
+- `groupedKeywords`: Keywords grouped by country in sets of 5
+- `currentCountryIndex`: Index of the current country being processed
+- `currentGroupIndex`: Index of the current keyword group being processed
+- `accumulatedData`: All collected data organized by country and data type
+
+### Key Functions
+- `init()`: Initializes the scraper and starts processing
+- `fillKeywords()`: Fills the keyword input field with the current group
+- `downloadCSV()`: Appends data to the accumulated data structure
+- `appendDataToAccumulator()`: Adds new data to the accumulated data structure
+- `checkAndProcessNext()`: Checks if all groups for a country are processed
+- `consolidateCountryData()`: Creates final CSV files for a country
+- `downloadConsolidatedCSV()`: Downloads the final CSV files
+
+## Updates
+
+This version includes the following improvements:
+- Data accumulation instead of individual file downloads
+- Country completion detection
+- Automatic CSV consolidation
+- Proper reset logic between countries
+- Comprehensive test suite
+
+
+
+================================================================================
+END OF MERGED FILES
+Total Files Merged: 10
+Generated: 11/18/2025, 3:55:42 PM
+================================================================================

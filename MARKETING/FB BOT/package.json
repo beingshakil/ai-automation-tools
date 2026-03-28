@@ -1,0 +1,17 @@
+{
+  "name": "fb-group-poster",
+  "version": "1.0.0",
+  "description": "Facebook Group Poster - Chrome Extension",
+  "type": "module",
+  "scripts": {
+    "build": "node build.js",
+    "watch": "node build.js --watch",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

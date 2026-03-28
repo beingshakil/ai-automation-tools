@@ -1,0 +1,227 @@
+/* Applied on Google Ads Keyword Planner pages */
+
+/* .material-popup-content, .animation-container, .chart-area {
+    display: none !important;
+}
+ */
+
+.content-area{
+   display: none !important;
+}
+
+.language-button, .location-button, .network-button {
+  max-width: 100px  !important;
+}
+
+.search-section {
+    height: 100px !important;
+}
+
+.query:not(.expanded){
+    margin: 0 0 16px 0;
+    max-height: 56px;
+    max-width: 100% !important;
+}
+
+.settings-bar{
+    position: relative;
+    top: -15px;
+}
+
+:focus-visible {
+    outline: none !important;
+}
+
+view-loader.header {
+    border-bottom: 1px solid #eeeeee !important;
+}
+
+.network-button .value {
+    text-overflow: clip !important;
+    overflow: clip !important;
+}
+
+.button {
+    overflow: unset;
+}
+
+.awsm-container._ngcontent-awn-AWSM-0 {
+    zoom: 115%;
+}
+
+.gm-select .button {
+    border: none !important;
+}
+
+disclaimer {
+    display: none !important;
+}
+
+pagination-bar {
+    box-shadow: none !important;
+    border-bottom: 2px solid #dadce0 !important;
+}
+
+.particle-table-last-header.mt-table-header-stuck:after {
+    background: transparent !important;
+}
+
+.particle-table-last-header.particle-table-last-header {
+    border-bottom: 1px solid var(--acx-sys-color--hairline, #dadce0) !important;
+}
+
+.container._ngcontent-awn-AWSM-27,
+.nav-wrapper._ngcontent-awn-AWSM-9.with-rail,
+.side-drawer.expanded,
+.rail-wrapper._ngcontent-awn-AWSM-42,
+.side-drawer._ngcontent-dnp-88.expanded,
+.container._ngcontent-awn-AWSM-54,
+.material-sidebar,
+.rail-wrapper._ngcontent-awn-AWSM-44,
+.notification-bar-host._ngcontent-awn-AWSM-0,
+._ngcontent-awn-AWSM-0._nghost-awn-AWSM-2.no-shadow,
+.seed-suggestions._ngcontent-ube-71._nghost-ube-75,
+.ideas-table._ngcontent-ube-80 toolbelt.short > toolbelt-bar {
+    display: none;
+}
+
+ideas-header {
+    min-width: 100px !important;
+}
+
+.keyword-input-and-toggle-section {
+    width: 58%;
+}
+
+.rail-wrapper {
+    display: none !important;
+}
+
+.keyword-row-help-text,
+.tabs-container,
+.url-input-row.url-filter-row,
+.submit-button-container,
+.date-picker-container,
+.option-container,
+navigation-header {
+    display: none !important;
+}
+
+.search-section {
+    height: 70px;
+}
+
+theming-search-bar {
+    box-shadow: none !important;
+}
+
+/* Prevent the keyword input from being visually clipped at the top */
+.search-section,
+theming-search-bar,
+.keyword-input-and-toggle-section,
+.query {
+    overflow: visible !important;
+}
+
+.search-section {
+    padding-top: 6px !important;
+}
+
+.content {
+    overflow: inherit;
+}
+
+.fab-inside {
+    display: none;
+}
+
+.ideas-table toolbelt.short>toolbelt-bar,
+seed-suggestions._ngcontent-gvt-69._nghost-gvt-73 {
+    display: none;
+}
+
+view-loader.header {
+    border-bottom: 1.5px solid rgb(218, 220, 224);
+}
+
+.body {
+    scrollbar-color: #dadce000 transparent;
+}
+
+._nghost-wte-71 {
+    min-width: auto;
+}
+
+.submit-button-container._ngcontent-wte-47 {
+    display: none;
+}
+
+@media (pointer: fine) {
+    body * {
+        scrollbar-color: #dadce000 transparent;
+    }
+}
+
+.awsm-nav-bar-and-content._ngcontent-awn-AWSM-0{
+  width: 85%;
+  margin: 0 auto;
+}
+
+/* KW Planner Scraper persistent status overlay */
+.kw-scraper-status-overlay {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 2147483647;
+    display: flex;
+    gap: 14px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid #e0e0e0;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.14);
+    font-family: "Google Sans", Roboto, Arial, sans-serif;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+}
+
+.kw-scraper-status-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kw-scraper-status-label {
+    font-size: 12px;
+    color: #5f6368;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.kw-scraper-status-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: #202124;
+    background: #f1f3f4;
+    border-radius: 10px;
+    padding: 6px 10px;
+    line-height: 1;
+    min-width: 64px;
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    .kw-scraper-status-overlay {
+        flex-direction: column;
+        gap: 10px;
+    }
+    .kw-scraper-status-item {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .kw-scraper-status-value {
+        min-width: 92px;
+    }
+}

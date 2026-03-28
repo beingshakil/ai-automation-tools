@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Keyword Planner Scraper v2.0</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+
+<body>
+  <div class="container">
+    <!-- Tab Navigation -->
+    <div class="tab-navigation" role="tablist">
+      <button class="tab-btn active" data-tab="processing" role="tab" aria-selected="true"
+        aria-controls="processingTab">
+        <span class="tab-icon">▶️</span>
+        <span class="tab-label">Processing</span>
+      </button>
+      <button class="tab-btn" data-tab="config" role="tab" aria-selected="false" aria-controls="configTab">
+        <span class="tab-icon">⚙️</span>
+        <span class="tab-label">Config</span>
+      </button>
+    </div>
+
+    <!-- Processing Tab -->
+    <div class="tab-content active" id="processingTab">
+      <!-- Status Section -->
+      <div class="section status-section">
+        <div class="status-item">
+          <span class="status-label">KWs Loaded:</span>
+          <span id="keywordsLoadedBtn" class="status-value">0</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Results Stored:</span>
+          <span id="scrapedResultsBtn" class="status-value">0</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Progress:</span>
+          <span id="processStatusBtn" class="status-value">0/0</span>
+        </div>
+      </div>
+
+      <!-- Countdown Section -->
+      <div id="countdownSection" class="section countdown-section" style="display: none">
+        <div class="countdown-label">Auto-Download Timer:</div>
+        <div class="countdown-timer" id="countdownTimer">60s</div>
+      </div>
+
+      <!-- File Import Section -->
+      <div class="section file-import-section">
+        <label class="label">Keyword Source</label>
+        <div class="file-source-info">
+          <span class="file-source-icon">📁</span>
+          <span class="file-source-name" id="currentFileName">Using: Default (input.csv)</span>
+        </div>
+        <div class="file-import-actions">
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display: none;" />
+          <button type="button" id="importFileBtn" class="btn btn-outline btn-small">
+            Import File
+          </button>
+          <button type="button" id="resetToDefaultBtn" class="btn btn-outline btn-small" style="display: none;">
+            Use Default
+          </button>
+        </div>
+      </div>
+
+      <!-- Configuration Section -->
+      <div class="section row-range-section">
+        <label class="label">Row Range</label>
+        <div class="input-group">
+          <input type="number" id="startRow" placeholder="Start" min="0" />
+          <span class="separator">-</span>
+          <input type="number" id="endRow" placeholder="End" min="0" />
+        </div>
+      </div>
+
+      <div class="section">
+        <label class="label">Keywords per Search</label>
+        <input type="number" id="keywordsPerSearch" value="1" min="1" max="10" class="input-full" />
+      </div>
+
+      <div class="section">
+        <label class="label">Extract Keywords From:</label>
+        <label class="checkbox-container">
+          <input type="checkbox" id="extractProvidedKeywords" checked />
+          <span class="checkmark"></span>
+          <span class="checkbox-text">Keywords you provided</span>
+        </label>
+        <label class="checkbox-container">
+          <input type="checkbox" id="extractKeywordIdeas" checked />
+          <span class="checkmark"></span>
+          <span class="checkbox-text">Keyword Ideas</span>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Action Buttons -->
+      <div class="button-group">
+        <button id="startBtn" class="btn btn-primary">Start</button>
+        <button id="stopBtn" class="btn btn-secondary">Stop</button>
+      </div>
+
+      <div class="button-group">
+        <button id="downloadBtn" class="btn btn-outline">Download</button>
+        <button id="clearBtn" class="btn btn-outline">Clear Data</button>
+      </div>
+
+      <!-- Status Message -->
+      <div id="status" class="status-message"></div>
+    </div>
+
+    <!-- Config Tab -->
+    <div class="tab-content" id="configTab" style="display: none;">
+      <!-- Preset Profiles Section (Not Collapsible) -->
+      <div class="config-section">
+        <div class="section-header">
+          <span class="section-icon">🎯</span>
+          <span class="section-title">Preset Profiles</span>
+        </div>
+        <div class="section-content">
+          <div class="preset-buttons">
+            <button type="button" class="btn btn-small" id="presetConservative">
+              Maximum Safety
+            </button>
+            <button type="button" class="btn btn-small" id="presetBalanced">
+              Balanced (15% faster)
+            </button>
+            <button type="button" class="btn btn-small" id="presetFast">
+              Fast (25% faster)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KP Config Section (Collapsible) -->
+      <div class="config-section collapsible">
+        <div class="section-header" data-section="kp-config" role="button" aria-expanded="false"
+          aria-controls="kpConfigContent">
+          <span class="section-icon">🔧</span>
+          <span class="section-title">KP Config</span>
+          <span class="expand-arrow">›</span>
+        </div>
+        <div class="section-content collapsed" id="kpConfigContent">
+          <!-- Language Configuration -->
+          <div class="settings-group">
+            <h4>Language Configuration</h4>
+            <label class="checkbox-container">
+              <input type="checkbox" id="useCustomLanguage" />
+              <span class="checkmark"></span>
+              <span class="checkbox-text">Use custom language for all keywords</span>
+            </label>
+            <input type="text" id="customLanguage" placeholder="e.g., Spanish" class="input-full" disabled />
+          </div>
+
+          <!-- Volume Limit Configuration -->
+          <div class="settings-group">
+            <h4>Minimum Search Volume</h4>
+            <select id="volumeLimit" class="input-full">
+              <option value="0">All volumes (No filter)</option>
+              <option value="10">10+</option>
+              <option value="100">100+</option>
+              <option value="1000" selected>1K+ (1,000)</option>
+              <option value="10000">10K+ (10,000)</option>
+              <option value="100000">100K+ (100,000)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cycle Management Section (Collapsible) -->
+      <div class="config-section collapsible">
+        <div class="section-header" data-section="cycle-management" role="button" aria-expanded="false"
+          aria-controls="cycleManagementContent">
+          <span class="section-icon">🔄</span>
+          <span class="section-title">Cycle Management</span>
+          <span class="expand-arrow">›</span>
+        </div>
+        <div class="section-content collapsed" id="cycleManagementContent">
+          <div class="settings-group">
+            <label class="label">Cycle Duration:</label>
+            <select id="cycleDuration" class="input-full">
+              <option value="300000">5 minutes</option>
+              <option value="600000" selected>10 minutes</option>
+              <option value="900000">15 minutes</option>
+              <option value="1800000">30 minutes</option>
+            </select>
+
+            <label class="checkbox-container">
+              <input type="checkbox" id="autoDownload" checked />
+              <span class="checkmark"></span>
+              <span class="checkbox-text">Auto-download on cycle reset</span>
+            </label>
+
+            <label class="checkbox-container">
+              <input type="checkbox" id="persistState" checked />
+              <span class="checkmark"></span>
+              <span class="checkbox-text">Persist all progress on tab reload</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Performance Configuration Section (Collapsible) -->
+      <div class="config-section collapsible">
+        <div class="section-header" data-section="performance-config" role="button" aria-expanded="false"
+          aria-controls="performanceConfigContent">
+          <span class="section-icon">⚡</span>
+          <span class="section-title">Performance Configuration</span>
+          <span class="expand-arrow">›</span>
+        </div>
+        <div class="section-content collapsed" id="performanceConfigContent">
+          <div class="settings-group">
+            <label class="label">Polling Speed:</label>
+            <select id="pollingSpeed" class="input-full">
+              <option value="slow" selected>Conservative (500ms) - Safest</option>
+              <option value="normal">Normal (400ms)</option>
+              <option value="fast">Fast (300ms) - May miss data</option>
+            </select>
+
+            <label class="label">Scroll Speed:</label>
+            <select id="scrollSpeed" class="input-full">
+              <option value="slow" selected>Conservative (200ms) - Current</option>
+              <option value="normal">Normal (150ms)</option>
+              <option value="fast">Fast (100ms)</option>
+            </select>
+
+            <label class="label">Stability Checks:</label>
+            <input type="number" id="stabilityChecks" value="3" min="1" max="5" class="input-full" />
+            <span class="hint">Consecutive stable checks (3 = safest)</span>
+
+            <label class="checkbox-container">
+              <input type="checkbox" id="enableFastTyping" />
+              <span class="checkmark"></span>
+              <span class="checkbox-text">Enable fast typing (skip character animation)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced Options Section (Collapsible) -->
+      <div class="config-section collapsible">
+        <div class="section-header" data-section="advanced-options" role="button" aria-expanded="false"
+          aria-controls="advancedOptionsContent">
+          <span class="section-icon">⚙️</span>
+          <span class="section-title">Advanced Options</span>
+          <span class="expand-arrow">›</span>
+        </div>
+        <div class="section-content collapsed" id="advancedOptionsContent">
+
+          <!-- Settings Verification Section -->
+          <div class="settings-group">
+            <h4>Settings Verification</h4>
+            <label class="checkbox-container">
+              <input type="checkbox" id="recheckPerBatch" checked />
+              <span class="checkmark"></span>
+              <span class="checkbox-text">Re-verify settings for each batch</span>
+            </label>
+
+            <label class="label">Re-check Interval (if unchecked):</label>
+            <select id="recheckInterval" class="input-full">
+              <option value="300000">5 minutes</option>
+              <option value="600000" selected>10 minutes</option>
+              <option value="900000">15 minutes</option>
+            </select>
+          </div>
+
+          <!-- Monitoring Section -->
+          <div class="settings-group">
+            <h4>Monitoring</h4>
+            <label class="checkbox-container">
+              <input type="checkbox" id="enableTimingLogs" />
+              <span class="checkmark"></span>
+              <span class="checkbox-text">Enable detailed timing logs (console)</span>
+            </label>
+
+            <label class="checkbox-container">
+              <input type="checkbox" id="enableMetrics" />
+              <span class="checkmark"></span>
+              <span class="checkbox-text">Show performance metrics</span>
+            </label>
+
+            <!-- Metrics Display (shown when enabled) -->
+            <div id="metricsDisplay" style="display: none;" class="metrics-container">
+              <div class="metric">Avg time/batch: <span id="avgBatchTime">--</span></div>
+              <div class="metric">Total elapsed: <span id="totalElapsed">--</span></div>
+              <div class="metric">Est. completion: <span id="estCompletion">--</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Apply/Reset Buttons -->
+      <div class="settings-actions">
+        <button type="button" id="applySettingsBtn" class="btn btn-apply">
+          Apply Settings
+        </button>
+        <button type="button" id="resetSettingsBtn" class="btn btn-reset">
+          Reset to Defaults
+        </button>
+      </div>
+    </div>
+    <div class="version-footer">v2.2.1 (2026-01-29)</div>
+  </div>
+
+  <!-- Sheet Selection Modal -->
+  <div id="sheetSelectionModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="modal-title">Select Sheet</span>
+        <button type="button" class="modal-close" id="closeSheetModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label class="label">This file contains multiple sheets:</label>
+        <select id="sheetSelector" class="input-full"></select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="confirmSheetBtn" class="btn btn-primary btn-small">
+          Import Selected Sheet
+        </button>
+        <button type="button" id="cancelSheetBtn" class="btn btn-outline btn-small">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Column Selection Modal -->
+  <div id="columnSelectionModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="modal-title">Select Columns</span>
+        <button type="button" class="modal-close" id="closeColumnModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label class="label">Select keyword column:</label>
+        <select id="keywordColumnSelector" class="input-full"></select>
+
+        <label class="label" style="margin-top: 12px;">Select additional columns to include in output:</label>
+        <div id="additionalColumnsContainer" class="column-checkboxes"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="confirmColumnBtn" class="btn btn-primary btn-small">
+          Confirm Selection
+        </button>
+        <button type="button" id="cancelColumnBtn" class="btn btn-outline btn-small">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="libs/xlsx.full.min.js"></script>
+  <script src="popup.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>URL Index Checker</title>
+    <link rel="stylesheet" type="text/css" href="css/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="24" height="24" rx="12" fill="#6C5CE7"/>
+                    <path d="M16 8L8 16M8 8L16 16" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <h1>URL Index Checker</h1>
+        </div>
+        <p class="subtitle">Analyze your URLs for search engine indexing status with our professional tool</p>
+        
+        <div class="upload-section" id="dropZone">
+            <div class="upload-content">
+                <svg class="upload-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 17V7M7 12L12 7L17 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <p class="drop-text">Drop your CSV file here</p>
+                <p class="or-text">or click to browse files</p>
+                <p class="file-limit">Supports CSV files up to 10MB</p>
+                <input type="file" id="csvFile" accept=".csv" />
+            </div>
+        </div>
+
+        <div class="button-group">
+            <button id="resetBtn" class="reset-btn">Reset</button>
+            <button id="uploadBtn" class="process-btn">Start Processing</button>
+        </div>
+
+        <div class="url-stats" style="display: none;">
+            <div class="stat-box">
+                <span class="stat-label">Total URLs:</span>
+                <span id="totalUrls" class="stat-value">0</span>
+            </div>
+        </div>
+
+        <div class="progress-section" style="display: none;">
+            <div class="progress-header">
+                <span class="progress-status">
+                    Processed: <span id="current">0</span>/<span id="total">0</span>
+                </span>
+                <span class="progress-percentage" id="progressPercentage">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress"></div>
+            </div>
+            <p id="status">Initializing...</p>
+        </div>
+    </div>
+    <script src="js/popup.js"></script>
+</body>
+</html>

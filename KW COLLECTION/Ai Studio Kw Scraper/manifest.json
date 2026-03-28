@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "AIST",
+  "version": "5.3",
+  "version_name": "5.3 - Tue Dec 16, 2025",
+  "description": "Automates city data collection from AI Studio with Google Search grounding",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting",
+    "tabs",
+    "alarms",
+    "downloads",
+    "clipboardWrite",
+    "clipboardRead"
+  ],
+  "host_permissions": [
+    "https://aistudio.google.com/*",
+    "https://accounts.google.com/*"
+  ],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "AI Studio City Data Collector"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://aistudio.google.com/*",
+        "http://aistudio.google.com/*"
+      ],
+      "js": [
+        "lib/xlsx.full.min.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_end",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://accounts.google.com/*"
+      ],
+      "js": [
+        "src/content/content.js"
+      ],
+      "run_at": "document_end",
+      "all_frames": false
+    }
+  ],
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "input.xlsx",
+        "config/system_prompt.txt",
+        "config/system_prompts.json",
+        "email.csv",
+        "media/*",
+        "media/index.json"
+      ],
+      "matches": [
+        "https://aistudio.google.com/*",
+        "https://accounts.google.com/*"
+      ]
+    }
+  ]
+}

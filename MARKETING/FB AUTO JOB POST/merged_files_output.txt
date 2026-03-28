@@ -1,0 +1,3510 @@
+================================================================================
+PROJECT FILES MERGED OUTPUT
+Generated: 11/13/2025, 8:26:13 AM
+Project Root: D:\0. KHALID\EXTENSIONS\FB AUTO JOB POST
+Total Files: 7
+================================================================================
+
+
+================================================================================
+FILE 1/7: background.js
+File Name: background.js
+Full Path: D:\0. KHALID\EXTENSIONS\FB AUTO JOB POST\background.js
+File Size: 20442 bytes
+================================================================================
+
+// Object to hold all possible job post contents
+const jobPosts = {
+  python: `🚀 We're Hiring: Python Dev (Intern) 🚀
+We are looking for a passionate Python Dev (Intern) to join our team!
+If you love coding and want hands-on experience, this is your chance!
+.
+🎓 Requirements:
+- Basic knowledge of Python programming
+- Familiarity with libraries like pandas, openpyxl, python-docx (plus point)
+- Good communication & teamwork skills
+.
+🛠️ Responsibilities:
+- ✅ Write and maintain Python scripts for automating tasks with Excel and Word documents
+- ✅ Collaborate with the team to identify and implement automation solutions
+
+📍 Location: Rampura, Dhaka (Office-based, no remote work)
+
+🕘 Working Hours:
+- 9:00 AM – 6:00 PM
+- Weekly 5 days (Sunday to Thursday)
+- Holidays: Friday & Saturday
+
+💰 Salary: BDT 10,000 – 12,000 (Based on skills & experience)
+.
+💼 Perks & Benefits:
+- 3-month paid internship
+- Opportunity for a full-time role (based on performance)
+- Supportive and Islamic work environment
+.
+✍️ To Apply:
+👉 Apply Here: https://career.irdfoundation.com/jobs/2`,
+
+  internFlutter: `🚀 We're Hiring: Flutter Developer (Fresher)🚀 
+We are looking for a passionate Flutter Developer (Fresher) to join our team! If you love coding and want hands-on experience, this is your chance!
+.
+✅ What We're Looking For:
+- Good at Flutter UI (personal or academic projects count!).
+- Basic understanding of Clean Architecture.
+- Familiarity with state management, specifically GetX.
+.
+📍 Location:
+- Rampura, Dhaka (Office-based, no remote work)
+.
+🕘 Working Hours:
+- 9:00 AM – 6:00 PM
+- Weekly 5 days (Sunday to Thursday)
+- Holidays: Friday & Saturday
+💰 Salary: BDT 10,000 – 12,000 (Based on skills & experience)
+.
+💼 Perks & Benefits:
+- 3-month paid internship
+- Opportunity for a full-time role (based on performance)
+- Supportive and Islamic work environment
+.
+✍️ To Apply:
+👉 Apply Here: https://career.irdfoundation.com/jobs/4`,
+  juniorFlutter: `🚀 We’re Hiring: Jr. Flutter Developer 🚀
+
+Are you a passionate Flutter developer ready to take the next step in your career? Join IRD Foundation, a growing organization working on impactful digital products, and help us build beautiful, high-performance cross-platform apps!
+.
+💡 What You'll Do:
+✅ Develop and maintain mobile applications using Flutter for both iOS and Android
+✅ Translate UI/UX designs into responsive and visually appealing code
+✅ Collaborate with the team to define, design, and ship new features
+✅ Write clean, maintainable code following best practices like Clean Architecture
+.
+🎓 Requirements:
+✅ Good at Flutter UI
+✅ Strong understanding of Clean Architecture
+✅ Proficiency with GetX state management
+✅ Good communication and teamwork skills
+.
+⭐ Nice to Have:
+✨ Portfolio of personal projects on GitHub
+✨ Familiarity with RESTful APIs and integrating third-party libraries
+.
+📍 Location:
+Rampura, Dhaka (Office-based, no remote work)
+.
+🕘 Working Hours:
+9:00 AM – 6:00 PM
+Weekly 5 days (Sunday to Thursday)
+Holidays: Friday & Saturday
+.
+💰 Salary:
+BDT 25,000 – 35,000 (Based on skills & experience)
+.
+💼 Perks & Benefits:
+✨ Full-time position
+✨ Special performance bonus
+✨ Supportive and Islamic work environment
+.
+📩 How to Apply:
+Mail your CV to: hr.irdfoundation@gmail.com
+
+Mail Subject: ‘Jr. Flutter Developer Recruitment’
+Please include your LinkedIn Profile, Facebook ID, and Mobile Number
+.
+🌐 Visit: www.irdfoundation.com`,
+  juniorUiux: `🚀 We’re Hiring: Jr. UI/UX Designer 🚀
+
+Are you passionate about crafting beautiful and intuitive user experiences? IRD Foundation is looking for a creative Jr. UI/UX Designer to help us shape the look and feel of our innovative digital products!
+.
+💡 What You'll Do:
+Design user-centric interfaces for our web and mobile applications.
+.
+🎓 Requirements:
+✅ A strong portfolio showcasing your design skills (Dribbble/Behance is a must)
+✅ Proficiency in Figma
+.
+⭐ Nice to Have:
+Knowledge of Adobe Photoshop & Illustrator
+Basic understanding of front-end development principles
+.
+📍 Location:
+Remote (Work from home)
+.
+🕘 Working Hours:
+8:45 AM – 6:00 PM
+Weekly 5 days (Sunday to Thursday)
+.
+💰 Salary:
+BDT 25,000 – 30,000 (Based on skills & experience)
+.
+💼 Perks & Benefits:
+✨ Full-time position
+✨ Special performance bonus
+✨ Supportive and Islamic work environment
+.
+📩 How to Apply:
+Apply Here: [https://career.irdfoundation.com/jobs/3](https://career.irdfoundation.com/jobs/3)`,
+};
+
+let isProcessing = false;
+let processingState = {
+  isActive: false,
+  currentIndex: 0,
+  totalUrls: 0,
+  updatedData: null,
+  stopRequested: false,
+  countdownState: null, // NEW: Store countdown state
+  successCount: 0, // NEW
+  totalPosts: 0, // NEW
+};
+
+chrome.runtime.onInstalled.addListener(() => {
+  console.log("Facebook Post Status Checker installed successfully");
+});
+
+// Listen for messages
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === "startProcessing") {
+    startBackgroundProcessing(message.data);
+    sendResponse({ status: "started" });
+  } else if (message.action === "stopProcessing") {
+    processingState.stopRequested = true;
+    sendResponse({ status: "stopping" });
+  } else if (message.action === "getProcessingState") {
+    sendResponse({ state: processingState });
+  } else if (message.action === "getImageDataURL") {
+    const imageUrl = chrome.runtime.getURL(message.path);
+    fetch(imageUrl)
+      .then((response) => response.blob())
+      .then((blob) => {
+        const reader = new FileReader();
+        reader.onloadend = () => sendResponse({ dataURL: reader.result });
+        reader.readAsDataURL(blob);
+      })
+      .catch((error) => sendResponse({ error: error.message }));
+    return true; // Indicates an asynchronous response
+  }
+  return true;
+});
+
+async function startBackgroundProcessing(data) {
+  processingState.isActive = true;
+  processingState.stopRequested = false;
+  processingState.updatedData = data.updatedData;
+
+  const {
+    runDeleteTask,
+    runJoinTask,
+    runPostTask,
+    urlsForDeleteTask,
+    urlsForPostTask,
+    stateColIndex,
+    countColIndex,
+    joinStatusColIndex,
+    postStatusColIndex,
+    selectedPostKey,
+    postContent, // NEW: Receive from popup instead of using jobPosts
+    isDryRun,
+    batchSize, // NEW
+    cooldownMinutes, // NEW
+  } = data;
+
+  // postContent is now provided directly from popup (custom or default)
+
+  // INITIALIZE POST TRACKING
+  processingState.successCount = 0;
+  processingState.totalPosts = runPostTask ? urlsForPostTask.length : 0;
+
+  // --- TASK 1: DELETE PENDING POSTS ---
+  if (runDeleteTask) {
+    for (let i = 0; i < urlsForDeleteTask.length; i++) {
+      if (processingState.stopRequested) break;
+      const { rowIndex, url } = urlsForDeleteTask[i];
+      broadcastProgress({
+        current: i + 1,
+        total: urlsForDeleteTask.length,
+        status: "Task 1: Checking post status...",
+      });
+      try {
+        const result = await checkPostStatusAndCount(
+          url,
+          data.autoDeletePending
+        );
+        processingState.updatedData[rowIndex][stateColIndex] = result.status;
+        processingState.updatedData[rowIndex][countColIndex] = result.count;
+      } catch (error) {
+        console.error(`Error processing URL ${url}:`, error);
+        processingState.updatedData[rowIndex][stateColIndex] = "Error";
+      }
+      await delay(2000);
+    }
+  }
+
+  // --- TASK 2: JOIN GROUPS ---
+  if (runJoinTask && !processingState.stopRequested) {
+    for (let i = 0; i < urlsForPostTask.length; i++) {
+      if (processingState.stopRequested) break;
+      const { rowIndex, groupLink } = urlsForPostTask[i];
+      broadcastProgress({
+        current: i + 1,
+        total: urlsForPostTask.length,
+        status: "Task 2: Checking membership...",
+      });
+      try {
+        const result = await joinGroupAndReport(groupLink);
+        processingState.updatedData[rowIndex][joinStatusColIndex] =
+          result.status === "joined" ? "Joined" : "Already a Member";
+      } catch (error) {
+        console.error(`Error joining group ${groupLink}:`, error);
+        processingState.updatedData[rowIndex][joinStatusColIndex] = "Error";
+      }
+      await delay(2000);
+    }
+  }
+
+  // --- TASK 3: INITIATE POSTS (WITH CONFIGURABLE BATCHING & COOLDOWN) ---
+  if (runPostTask && !processingState.stopRequested && postContent) {
+    const BATCH_SIZE = batchSize || 5;
+    const COOLDOWN_MS = (cooldownMinutes || 60) * 60 * 1000;
+
+    for (let i = 0; i < urlsForPostTask.length; i++) {
+      if (processingState.stopRequested) break;
+
+      const { rowIndex, groupLink } = urlsForPostTask[i];
+
+      // NEW: Check membership status only if Join task was run
+      let shouldPost = true;
+      let skipReason = "";
+
+      if (runJoinTask) {
+        const joinStatus =
+          processingState.updatedData[rowIndex][joinStatusColIndex];
+        if (joinStatus === "Already a Member") {
+          shouldPost = true;
+        } else if (joinStatus === "Joined") {
+          shouldPost = false;
+          skipReason = "Newly Joined (needs approval)";
+        } else if (joinStatus === "Error") {
+          shouldPost = false;
+          skipReason = "Join Error";
+        } else {
+          shouldPost = false;
+          skipReason = "Not a Member";
+        }
+      } else {
+        // If join task was NOT run, assume already a member and try posting
+        shouldPost = true;
+        console.log(
+          `ℹ️ Join task not run - assuming membership for ${groupLink}`
+        );
+      }
+
+      if (shouldPost) {
+        const currentBatchNumber = Math.floor(i / BATCH_SIZE) + 1;
+        const positionInBatch = (i % BATCH_SIZE) + 1;
+
+        broadcastProgress({
+          current: i + 1,
+          total: urlsForPostTask.length,
+          status: `Task 3: Posting (Batch ${currentBatchNumber}, ${positionInBatch}/${BATCH_SIZE})...`,
+        });
+
+        try {
+          const postResult = await createPostInGroup(
+            groupLink,
+            postContent,
+            isDryRun
+          );
+
+          if (postResult.success) {
+            processingState.updatedData[rowIndex][postStatusColIndex] = isDryRun
+              ? "Posted (Dry Run)"
+              : "Posted";
+            processingState.successCount++; // INCREMENT SUCCESS COUNT
+          } else {
+            processingState.updatedData[rowIndex][postStatusColIndex] =
+              "Post Failed";
+          }
+        } catch (error) {
+          console.error(`Error creating post in group ${groupLink}:`, error);
+          processingState.updatedData[rowIndex][postStatusColIndex] =
+            "Post Error";
+        }
+
+        await delay(2000);
+
+        const isEndOfBatch = (i + 1) % BATCH_SIZE === 0;
+        const hasMorePosts = i + 1 < urlsForPostTask.length;
+
+        if (isEndOfBatch && hasMorePosts) {
+          console.log(
+            `✅ Batch ${currentBatchNumber} completed. Starting ${cooldownMinutes}-minute cooldown...`
+          );
+
+          const countdownSuccess = await countdownDelay(
+            COOLDOWN_MS,
+            currentBatchNumber
+          );
+
+          if (!countdownSuccess) {
+            console.log("⛔ Cooldown interrupted by stop request");
+            break;
+          }
+
+          console.log(`✅ Cooldown complete. Resuming posting...`);
+          processingState.countdownState = null; // Clear countdown state
+        }
+      } else {
+        // Post was skipped
+        processingState.updatedData[rowIndex][
+          postStatusColIndex
+        ] = `Skipped (${skipReason})`;
+        console.log(`⏭️ Skipped ${groupLink}: ${skipReason}`);
+      }
+    }
+  }
+
+  processingState.isActive = false;
+  processingState.countdownState = null; // Clear countdown state on completion
+
+  // FINAL PROGRESS UPDATE
+  if (runPostTask) {
+    broadcastProgress({
+      current: processingState.totalPosts,
+      total: processingState.totalPosts,
+      status: `✅ Completed: ${processingState.successCount}/${processingState.totalPosts} posts successful`,
+    });
+  }
+
+  broadcastComplete({ updatedData: processingState.updatedData });
+}
+
+async function checkPostStatusAndCount(url, autoDeletePending) {
+  return new Promise(async (resolve, reject) => {
+    let tabId = null;
+    try {
+      const tab = await chrome.tabs.create({ url: url, active: false });
+      tabId = tab.id;
+
+      await waitForTabLoad(tabId);
+      await delay(3000);
+
+      const groupMatch = url.match(/\/groups\/([^\/]+)\//);
+      if (!groupMatch) throw new Error("Invalid Facebook group URL format");
+
+      const groupId = groupMatch[1];
+      const statusChecks = [
+        { status: "Pending", slug: "my_pending_content" },
+        { status: "Published", slug: "my_published_content" },
+        { status: "Declined", slug: "my_declined_content" },
+      ];
+
+      let postStatus = "Removed";
+      let postCount = 0;
+
+      for (const { status, slug } of statusChecks) {
+        const statusUrl = `https://www.facebook.com/groups/${groupId}/${slug}`;
+        await chrome.tabs.update(tabId, { url: statusUrl });
+        await waitForTabLoad(tabId);
+        await delay(2500);
+
+        try {
+          const [result] = await chrome.scripting.executeScript({
+            target: { tabId },
+            func: () => {
+              const hasPost = !document.body.innerText
+                .toLowerCase()
+                .includes("no posts to show");
+              const postElements =
+                document.querySelectorAll('[role="article"]');
+              return { hasPost, postCount: postElements.length };
+            },
+          });
+
+          if (result?.result?.hasPost) {
+            postStatus = status;
+            postCount = result.result.postCount;
+
+            if (status === "Pending" && autoDeletePending) {
+              const deleteResponse = await chrome.tabs.sendMessage(tabId, {
+                action: "deletePendingPost",
+              });
+              if (deleteResponse?.success) {
+                postStatus = "Removed";
+                postCount = 0;
+              }
+            }
+            break;
+          }
+        } catch (scriptError) {
+          console.error("Script injection error:", scriptError);
+        }
+      }
+
+      if (tabId) await chrome.tabs.remove(tabId);
+      resolve({ status: postStatus, count: postCount });
+    } catch (error) {
+      if (tabId) {
+        try {
+          await chrome.tabs.remove(tabId);
+        } catch (e) {}
+      }
+      reject(error);
+    }
+  });
+}
+
+function broadcastProgress(data) {
+  // ADD SUCCESS COUNT TO BROADCAST
+  const enrichedData = {
+    ...data,
+    successCount: processingState.successCount,
+    totalPosts: processingState.totalPosts,
+  };
+  chrome.runtime
+    .sendMessage({ action: "progressUpdate", data: enrichedData })
+    .catch(() => {});
+}
+
+function broadcastComplete(data) {
+  // **NEW: Add flag to indicate if this was a partial save (stopped mid-process)**
+  const completeData = {
+    ...data,
+    wasPartial: processingState.stopRequested,
+  };
+
+  chrome.runtime
+    .sendMessage({ action: "processingComplete", data: completeData })
+    .catch(() => {});
+}
+
+function waitForTabLoad(tabId) {
+  return new Promise((resolve) => {
+    const listener = (id, info) => {
+      if (id === tabId && info.status === "complete") {
+        chrome.tabs.onUpdated.removeListener(listener);
+        resolve();
+      }
+    };
+    chrome.tabs.onUpdated.addListener(listener);
+    setTimeout(() => {
+      chrome.tabs.onUpdated.removeListener(listener);
+      resolve();
+    }, 30000);
+  });
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function joinGroupAndReport(url) {
+  let tabId = null;
+  try {
+    const tab = await chrome.tabs.create({ url, active: false });
+    tabId = tab.id;
+    await waitForTabLoad(tabId);
+    await delay(2500);
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const joinButton = document.querySelector(
+          '[aria-label="Join Group"][role="button"]'
+        );
+        if (joinButton && joinButton.offsetParent !== null) {
+          joinButton.click();
+          return { status: "joined" };
+        }
+        return { status: "already_member" };
+      },
+    });
+    if (tabId) await chrome.tabs.remove(tabId);
+    return result.result;
+  } catch (error) {
+    if (tabId)
+      try {
+        await chrome.tabs.remove(tabId);
+      } catch (e) {}
+    throw error;
+  }
+}
+
+// MODIFIED: This function now accepts the post content and dry run flag as arguments
+async function createPostInGroup(url, postContent, isDryRun) {
+  let tabId = null;
+  try {
+    // ADDED: Explicit logging and validation
+    console.log(`🔍 Creating post in group: ${url}`);
+    console.log(
+      `📋 Dry Run Mode: ${isDryRun === true ? "ENABLED" : "DISABLED"}`
+    );
+    console.log(`📋 isDryRun value:`, isDryRun, typeof isDryRun);
+
+    const tab = await chrome.tabs.create({ url, active: true });
+    tabId = tab.id;
+    await waitForTabLoad(tabId);
+    await delay(3000);
+
+    const clickResult = await chrome.tabs.sendMessage(tabId, {
+      action: "createPost",
+    });
+    if (!clickResult || !clickResult.success) {
+      if (tabId) await chrome.tabs.remove(tabId);
+      return { success: false, message: "Composer could not be opened." };
+    }
+    await delay(3000);
+
+    // FIXED: Ensure isDryRun is explicitly a boolean
+    const pasteResult = await chrome.tabs.sendMessage(tabId, {
+      action: "pasteContent",
+      content: postContent,
+      isDryRun: isDryRun === true, // Explicitly convert to boolean
+    });
+
+    // MODIFIED: Keep tab open longer in dry run mode
+    if (isDryRun === true) {
+      await delay(10000); // Keep tab open longer to see the result
+    } else {
+      await delay(5000);
+    }
+
+    if (tabId) await chrome.tabs.remove(tabId);
+    return pasteResult || { success: false };
+  } catch (error) {
+    console.error(`Error in createPostInGroup for ${url}:`, error);
+    if (tabId)
+      try {
+        await chrome.tabs.remove(tabId);
+      } catch (e) {}
+    throw error;
+  }
+}
+
+/**
+ * Countdown delay with real-time updates
+ * @param {number} totalMs - Total milliseconds to wait
+ * @param {number} batchNumber - Current batch number for display
+ * @returns {Promise<boolean>} - true if completed, false if stopped
+ */
+async function countdownDelay(totalMs, batchNumber) {
+  const startTime = Date.now();
+  const endTime = startTime + totalMs;
+
+  // STORE COUNTDOWN STATE
+  processingState.countdownState = {
+    batchNumber: batchNumber,
+    endTime: endTime,
+    totalMs: totalMs,
+  };
+
+  while (Date.now() < endTime) {
+    if (processingState.stopRequested) {
+      processingState.countdownState = null;
+      return false;
+    }
+
+    const remainingMs = endTime - Date.now();
+    const remainingSeconds = Math.floor(remainingMs / 1000);
+    const hours = Math.floor(remainingSeconds / 3600);
+    const minutes = Math.floor((remainingSeconds % 3600) / 60);
+    const seconds = remainingSeconds % 60;
+
+    const timeString = `${hours.toString().padStart(2, "0")}:${minutes
+      .toString()
+      .padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+
+    broadcastCountdown({
+      batchNumber: batchNumber,
+      timeRemaining: timeString,
+      totalSeconds: Math.floor(totalMs / 1000),
+      remainingSeconds: remainingSeconds,
+      endTime: endTime, // NEW: Include endTime
+    });
+
+    await delay(1000);
+  }
+
+  processingState.countdownState = null; // Clear countdown state
+  return true;
+}
+
+/**
+ * Broadcast countdown updates to popup
+ */
+function broadcastCountdown(data) {
+  chrome.runtime
+    .sendMessage({
+      action: "countdownUpdate",
+      data,
+    })
+    .catch(() => {});
+}
+
+
+
+================================================================================
+FILE 2/7: content.js
+File Name: content.js
+Full Path: D:\0. KHALID\EXTENSIONS\FB AUTO JOB POST\content.js
+File Size: 28384 bytes
+================================================================================
+
+/**
+ * Content script for analyzing Facebook pages
+ * v1.7 - Fixed Lexical Editor Text Pasting & Dry Run
+ */
+
+// Listen for messages from the extension
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === "checkPostStatus") {
+    const status = analyzePageForPost();
+    sendResponse({ status: status });
+  } else if (request.action === "countPosts") {
+    const count = countPostsOnPage();
+    sendResponse({ count: count });
+  } else if (request.action === "deletePendingPost") {
+    deletePendingPost().then((result) => {
+      sendResponse(result);
+    });
+    return true;
+  } else if (request.action === "joinGroup") {
+    joinGroup().then(sendResponse);
+    return true;
+  } else if (request.action === "createPost") {
+    findAndClickComposer().then(sendResponse);
+    return true;
+  } else if (request.action === "pasteContent") {
+    pasteAndPostContent(request.content, request.isDryRun).then(sendResponse);
+    return true;
+  }
+  return true;
+});
+
+/**
+ * COMPLETELY REWRITTEN: Deletes a pending post
+ */
+async function deletePendingPost() {
+  try {
+    console.log("🗑️ Starting delete process...");
+
+    await sleep(2000);
+
+    // Step 1: Find the post and its action buttons
+    const deleteButton = await findAndClickDeleteButton();
+
+    if (!deleteButton.success) {
+      console.error(
+        "❌ Failed to find/click delete button:",
+        deleteButton.message
+      );
+      return deleteButton;
+    }
+
+    console.log("✅ First delete button clicked, waiting for popup...");
+    await sleep(2000);
+
+    // Step 2: Click confirmation button in popup
+    const confirmResult = await findAndClickConfirmButton();
+
+    if (!confirmResult.success) {
+      console.error(
+        "❌ Failed to find/click confirm button:",
+        confirmResult.message
+      );
+      return confirmResult;
+    }
+
+    console.log("✅ Confirmation button clicked");
+    await sleep(2000);
+
+    return { success: true, message: "Post deleted successfully" };
+  } catch (error) {
+    console.error("❌ Exception in deletePendingPost:", error);
+    return { success: false, message: "Exception: " + error.message };
+  }
+}
+
+/**
+ * NEW: Find and click the delete button on the post
+ */
+async function findAndClickDeleteButton() {
+  console.log("🔍 Searching for delete button on post...");
+
+  // Strategy 1: NEW - Find elements with "Delete" text (handles nested span structure)
+  const allElements = document.querySelectorAll("div, span, a");
+  const deleteElements = [];
+
+  for (const elem of allElements) {
+    const textContent = elem.textContent?.trim();
+    const innerText = elem.innerText?.trim();
+
+    if (textContent === "Delete" || innerText === "Delete") {
+      if (
+        elem.offsetParent !== null &&
+        elem.getBoundingClientRect().width > 0
+      ) {
+        const isInDialog = elem.closest(
+          '[role="dialog"], [role="alertdialog"]'
+        );
+        if (!isInDialog) {
+          deleteElements.push(elem);
+          console.log("📍 Found potential delete element:", elem);
+        }
+      }
+    }
+  }
+
+  if (deleteElements.length > 0) {
+    console.log(
+      `📍 Found ${deleteElements.length} delete element(s), trying to click...`
+    );
+
+    for (const elem of deleteElements) {
+      try {
+        elem.click();
+        await sleep(500);
+
+        const dialogAppeared = document.querySelector(
+          '[role="dialog"], [role="alertdialog"]'
+        );
+        if (dialogAppeared) {
+          console.log("✅ Delete dialog appeared after click!");
+          return { success: true, message: "Delete button clicked" };
+        }
+
+        // Try clicking parent elements
+        let parent = elem.parentElement;
+        let attempts = 0;
+        while (parent && attempts < 5) {
+          parent.click();
+          await sleep(500);
+
+          const dialogAppeared2 = document.querySelector(
+            '[role="dialog"], [role="alertdialog"]'
+          );
+          if (dialogAppeared2) {
+            console.log("✅ Delete dialog appeared after clicking parent!");
+            return { success: true, message: "Delete button clicked" };
+          }
+
+          parent = parent.parentElement;
+          attempts++;
+        }
+      } catch (e) {
+        console.log("Error clicking element:", e);
+        continue;
+      }
+    }
+  }
+
+  // Strategy 2: Find posts and look for three-dot menu
+  const posts = document.querySelectorAll(
+    '[role="article"], [data-pagelet*="FeedUnit"]'
+  );
+  for (const post of posts) {
+    const menuButtons = post.querySelectorAll(
+      '[aria-label*="Action"], [aria-label*="menu"], [aria-label*="More"]'
+    );
+
+    for (const menuBtn of menuButtons) {
+      if (menuBtn.offsetParent !== null) {
+        console.log("📍 Found menu button, clicking...");
+        menuBtn.click();
+        await sleep(1500);
+
+        const deleteBtn = await findDeleteInDropdown();
+        if (deleteBtn) {
+          deleteBtn.click();
+          return { success: true, message: "Delete button clicked" };
+        }
+      }
+    }
+  }
+
+  // Strategy 3 & 4
+  const visibleDeleteButtons = Array.from(
+    document.querySelectorAll('[aria-label="Delete"][role="button"]')
+  ).filter((btn) => {
+    const isVisible =
+      btn.offsetParent !== null && btn.getBoundingClientRect().width > 0;
+    const notDisabled = btn.getAttribute("aria-disabled") !== "true";
+    const notHidden = btn.getAttribute("aria-hidden") !== "true";
+    const notInDialog = !btn.closest('[role="dialog"]');
+    return isVisible && notDisabled && notHidden && notInDialog;
+  });
+
+  if (visibleDeleteButtons.length > 0) {
+    console.log("📍 Found visible delete button with aria-label");
+    visibleDeleteButtons[0].click();
+    return { success: true, message: "Delete button clicked" };
+  }
+
+  const allDeleteButtons = document.querySelectorAll(
+    'div[aria-label="Delete"]'
+  );
+  for (const btn of allDeleteButtons) {
+    const isDisabled = btn.getAttribute("aria-disabled") === "true";
+    const isHidden = btn.getAttribute("aria-hidden") === "true";
+    const hasDisabledClass = btn.classList.contains("x1h6gzvc");
+    const isInDialog = btn.closest('[role="dialog"], [role="alertdialog"]');
+    const role = btn.getAttribute("role");
+
+    if (
+      !isDisabled &&
+      !isHidden &&
+      !hasDisabledClass &&
+      !isInDialog &&
+      role === "button"
+    ) {
+      console.log("📍 Found enabled delete button (Strategy 4)");
+      btn.click();
+      return { success: true, message: "Delete button clicked" };
+    }
+  }
+
+  return { success: false, message: "No delete button found on page" };
+}
+
+/**
+ * NEW: Find delete button in dropdown menu
+ */
+async function findDeleteInDropdown() {
+  await sleep(500);
+
+  const dropdowns = document.querySelectorAll(
+    '[role="menu"], [role="listbox"]'
+  );
+
+  for (const dropdown of dropdowns) {
+    if (dropdown.offsetParent !== null) {
+      const deleteItems = dropdown.querySelectorAll(
+        '[role="menuitem"], [role="option"]'
+      );
+
+      for (const item of deleteItems) {
+        const text = item.textContent.trim();
+        const ariaLabel = item.getAttribute("aria-label");
+
+        if (text === "Delete" || ariaLabel === "Delete") {
+          console.log("📍 Found Delete in dropdown menu");
+          return item;
+        }
+      }
+    }
+  }
+
+  const allDropdownElements = document.querySelectorAll(
+    '[role="menu"] *, [role="listbox"] *'
+  );
+  for (const elem of allDropdownElements) {
+    if (elem.textContent?.trim() === "Delete" && elem.offsetParent !== null) {
+      const clickableParent = elem.closest(
+        '[role="menuitem"], [role="option"], div[tabindex="0"]'
+      );
+      if (clickableParent && !clickableParent.closest('[role="dialog"]')) {
+        console.log("📍 Found Delete via nested text in dropdown");
+        return clickableParent;
+      }
+    }
+  }
+
+  const deleteButtons = Array.from(
+    document.querySelectorAll('[aria-label="Delete"][role="button"]')
+  ).filter((btn) => {
+    const isVisible = btn.offsetParent !== null;
+    const notDisabled = btn.getAttribute("aria-disabled") !== "true";
+    const notInDialog = !btn.closest('[role="dialog"]');
+    return isVisible && notDisabled && notInDialog;
+  });
+
+  return deleteButtons[0] || null;
+}
+
+/**
+ * NEW: Find and click confirmation button in delete dialog
+ */
+async function findAndClickConfirmButton() {
+  console.log("🔍 Searching for confirmation dialog...");
+
+  await sleep(1000);
+
+  const dialogs = document.querySelectorAll(
+    '[role="dialog"], [role="alertdialog"]'
+  );
+
+  for (const dialog of dialogs) {
+    if (dialog.offsetParent === null) continue;
+
+    const dialogText = dialog.textContent;
+    const isDeleteDialog =
+      dialogText.includes("Delete post") ||
+      dialogText.includes("Are you sure") ||
+      dialogText.includes("delete this post");
+
+    if (isDeleteDialog) {
+      console.log("📍 Found delete confirmation dialog");
+
+      const allSpans = dialog.querySelectorAll("span");
+      for (const span of allSpans) {
+        const spanText = span.textContent?.trim();
+        if (spanText === "Delete") {
+          let clickableElement = span;
+          let parent = span.parentElement;
+          let attempts = 0;
+
+          while (parent && attempts < 8) {
+            const hasClickHandler =
+              parent.onclick || parent.getAttribute("onclick");
+            const hasTabIndex = parent.hasAttribute("tabindex");
+            const isButton =
+              parent.getAttribute("role") === "button" ||
+              parent.tagName === "BUTTON";
+
+            if (hasClickHandler || hasTabIndex || isButton) {
+              clickableElement = parent;
+              break;
+            }
+
+            parent = parent.parentElement;
+            attempts++;
+          }
+
+          const elementText = clickableElement.textContent?.trim() || "";
+          if (
+            !elementText.includes("Cancel") &&
+            !elementText.includes("Go back")
+          ) {
+            console.log("📍 Found Delete button via nested span, clicking...");
+            clickableElement.click();
+            return { success: true, message: "Confirmation button clicked" };
+          }
+        }
+      }
+
+      const deleteButtons = dialog.querySelectorAll(
+        '[aria-label="Delete"][role="button"], [role="button"]'
+      );
+
+      for (const btn of deleteButtons) {
+        const btnText = btn.textContent.trim();
+        const ariaLabel = btn.getAttribute("aria-label");
+
+        if (
+          (btnText === "Delete" || ariaLabel === "Delete") &&
+          !btnText.includes("Cancel")
+        ) {
+          console.log("📍 Found Delete button in dialog");
+          btn.click();
+          return { success: true, message: "Confirmation button clicked" };
+        }
+      }
+
+      const spans = dialog.querySelectorAll("span");
+      for (const span of spans) {
+        if (span.textContent.trim() === "Delete") {
+          const button = span.closest('[role="button"]');
+          if (button && !button.textContent.includes("Cancel")) {
+            console.log("📍 Found Delete button via span");
+            button.click();
+            return { success: true, message: "Confirmation button clicked" };
+          }
+        }
+      }
+    }
+  }
+
+  return { success: false, message: "Confirmation dialog or button not found" };
+}
+
+/**
+ * Helper: Sleep function
+ */
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Analyzes the current Facebook page
+ */
+function analyzePageForPost() {
+  const result = {
+    hasPost: false,
+    postCount: 0,
+    pageType: detectPageType(),
+  };
+
+  const postCount = countPostsOnPage();
+  result.postCount = postCount;
+  result.hasPost = postCount > 0;
+
+  return result;
+}
+
+/**
+ * Counts posts on the page
+ */
+function countPostsOnPage() {
+  const noPostsIndicators = [
+    "No posts to show",
+    "No content available",
+    "Nothing to show here",
+    "No pending posts",
+    "No published posts",
+    "No declined posts",
+    "Be the first to post",
+    "You don't have any posts",
+    "There are no posts",
+  ];
+
+  const bodyText = document.body.innerText || "";
+  const hasNoPostsMessage = noPostsIndicators.some((msg) =>
+    bodyText.toLowerCase().includes(msg.toLowerCase())
+  );
+
+  if (hasNoPostsMessage) {
+    return 0;
+  }
+
+  let maxCount = 0;
+
+  const articles = document.querySelectorAll('[role="article"]');
+  const validArticles = Array.from(articles).filter((article) => {
+    const text = article.innerText || "";
+    return text.length > 30 && !text.toLowerCase().includes("write something");
+  });
+  maxCount = Math.max(maxCount, validArticles.length);
+
+  const feedUnits = document.querySelectorAll('[data-pagelet*="FeedUnit"]');
+  maxCount = Math.max(maxCount, feedUnits.length);
+
+  const postContainers = document.querySelectorAll(
+    ".x1yztbdb.x1n2onr6.xh8yej3"
+  );
+  const validContainers = Array.from(postContainers).filter((container) => {
+    const hasContent = container.querySelector('img, video, [role="button"]');
+    return hasContent !== null;
+  });
+  maxCount = Math.max(maxCount, validContainers.length);
+
+  return maxCount;
+}
+
+/**
+ * Detects page type
+ */
+function detectPageType() {
+  const url = window.location.href;
+
+  if (url.includes("my_pending_content")) return "pending";
+  if (url.includes("my_published_content")) return "published";
+  if (url.includes("my_declined_content")) return "declined";
+  if (url.includes("removed_content")) return "removed";
+
+  const pageTitle = document.title.toLowerCase();
+  if (pageTitle.includes("pending")) return "pending";
+  if (pageTitle.includes("published")) return "published";
+  if (pageTitle.includes("declined")) return "declined";
+
+  return "unknown";
+}
+
+/**
+ * NEW: Finds and clicks the "Join Group" button.
+ */
+async function joinGroup() {
+  await sleep(1500);
+
+  const joinButton = document.querySelector(
+    '[aria-label="Join Group"][role="button"]'
+  );
+
+  if (joinButton && joinButton.offsetParent !== null) {
+    try {
+      console.log("✅ Found 'Join Group' button. Clicking...");
+      joinButton.click();
+      await sleep(1000);
+      return { status: "joined", message: "Join request sent successfully." };
+    } catch (error) {
+      console.error("❌ Error clicking join button:", error);
+      return { status: "error", message: "Failed to click join button." };
+    }
+  } else {
+    console.log(
+      "ℹ️ 'Join Group' button not found. User is likely already a member."
+    );
+    return { status: "already_member", message: "User is already a member." };
+  }
+}
+
+/**
+ * NEW: Finds and clicks the "Write something..." post composer.
+ */
+async function findAndClickComposer() {
+  await sleep(2000);
+
+  const composerButtons = Array.from(
+    document.querySelectorAll('div[role="button"]')
+  );
+  const composerTrigger = composerButtons.find(
+    (el) =>
+      el.innerText.includes("Write something...") && el.offsetParent !== null
+  );
+
+  if (composerTrigger) {
+    try {
+      console.log("✅ Found post composer. Clicking...");
+      composerTrigger.click();
+      await sleep(3000);
+      return { success: true, message: "Composer clicked successfully." };
+    } catch (error) {
+      console.error("❌ Error clicking the composer:", error);
+      return { success: false, message: "Failed to click composer element." };
+    }
+  } else {
+    console.log("❌ Post composer element not found.");
+    return { success: false, message: "Composer element not found." };
+  }
+}
+
+/**
+ * Helper: Checks if the Lexical editor is ready and interactive
+ */
+function isEditorReady(editor) {
+  if (!editor) return false;
+
+  const isVisible = editor.offsetParent !== null;
+  const isContentEditable = editor.contentEditable === "true";
+
+  try {
+    editor.focus();
+    return isVisible && isContentEditable;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Waits for the post editor to appear and be ready
+ */
+async function waitForEditor(maxAttempts = 25, delayMs = 200) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const editors = document.querySelectorAll(
+      'div[role="textbox"][contenteditable="true"][data-lexical-editor="true"]'
+    );
+
+    for (const editor of editors) {
+      const placeholder = editor.getAttribute("aria-placeholder");
+
+      if (
+        placeholder &&
+        (placeholder.includes("public post") ||
+          placeholder.includes("Create a") ||
+          placeholder.includes("What"))
+      ) {
+        if (isEditorReady(editor)) {
+          console.log(
+            `✅ Post editor found and ready after ${attempt} attempt(s).`
+          );
+          console.log(`   Placeholder: "${placeholder}"`);
+          return editor;
+        }
+      }
+    }
+
+    if (attempt < maxAttempts) {
+      console.log(
+        `⏳ Waiting for post editor... (attempt ${attempt}/${maxAttempts})`
+      );
+      await sleep(delayMs);
+    }
+  }
+
+  console.error("❌ Timeout: Post editor not found after maximum attempts");
+  return null;
+}
+
+/**
+ * NEW: Finds and clicks the final "Post" button in the dialog.
+ */
+async function findAndClickPostButton() {
+  console.log("🔍 Searching for the final 'Post' button...");
+  await sleep(1500);
+
+  const postButtons = Array.from(
+    document.querySelectorAll('div[role="button"]')
+  );
+
+  for (const button of postButtons) {
+    const buttonText = button.innerText;
+    if (
+      buttonText === "Post" &&
+      button.getAttribute("aria-disabled") !== "true"
+    ) {
+      const isInDialog = button.closest('div[role="dialog"]');
+      if (isInDialog) {
+        console.log("✅ Found active 'Post' button. Clicking...");
+        button.click();
+        return { success: true, message: "Post button clicked." };
+      }
+    }
+  }
+
+  console.error("❌ 'Post' button not found or was not active.");
+  return { success: false, message: "'Post' button not found." };
+}
+
+/**
+ * COMPLETELY REWRITTEN: Pastes content into Lexical editor properly
+ * FIXED: Now works with Facebook's Lexical editor, preserves line breaks, and supports Dry Run.
+ */
+async function pasteAndPostContent(content, isDryRun) {
+  // FIXED: Explicit logging and defensive check
+  const dryRunEnabled = isDryRun === true;
+  console.log("🔍 Searching for post editor...");
+  console.log(`📋 Dry Run Mode: ${dryRunEnabled ? "ENABLED" : "DISABLED"}`);
+  console.log(`📋 isDryRun received:`, isDryRun, typeof isDryRun);
+
+  const editor = await waitForEditor();
+
+  if (!editor) {
+    console.error("❌ Post editor not found or not ready within timeout.");
+    return { success: false, message: "Post editor not found." };
+  }
+
+  try {
+    console.log(
+      "✅ Editor is ready. Pasting content using rich text ClipboardEvent method..."
+    );
+
+    // 1. Focus the editor and clear any existing content
+    editor.focus();
+    await sleep(300);
+    document.execCommand("selectAll", false, null);
+    document.execCommand("delete", false, null);
+    await sleep(200);
+
+    // 2. Convert plain text newlines (\n) to HTML line breaks (<br>)
+    const contentHtml = content.replace(/\n/g, "<br>");
+
+    // 3. Create a ClipboardEvent to simulate a rich text paste
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData("text/plain", content);
+    dataTransfer.setData("text/html", contentHtml);
+
+    const pasteEvent = new ClipboardEvent("paste", {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: dataTransfer,
+    });
+
+    // 4. Dispatch the event to the editor
+    editor.dispatchEvent(pasteEvent);
+    await sleep(500);
+
+    // 5. Final verification
+    const editorContent = editor.innerText || "";
+    console.log(`📄 Editor content length: ${editorContent.length} characters`);
+    console.log(`📄 Expected content length: ${content.length} characters`);
+
+    if (editorContent.length < content.length * 0.9) {
+      console.error(
+        "❌ Paste verification failed. Content might be missing or incorrect."
+      );
+      return {
+        success: false,
+        message: "Content may not have been pasted correctly.",
+      };
+    } else {
+      console.log("✅ Content pasted successfully with formatting intact!");
+    }
+
+    // Attach the image
+    console.log("📎 Attempting to attach image...");
+    const imageAttached = await attachImageViaFileInput();
+    if (!imageAttached) {
+      console.warn("⚠️ Image attachment failed, but proceeding with text.");
+    } else {
+      console.log("✅ Image attached successfully.");
+      await sleep(2000);
+    }
+
+    // --- DRY RUN CHECK (FIXED) ---
+    console.log(
+      `🔍 Final dry run check: ${dryRunEnabled ? "SKIP POST" : "WILL POST"}`
+    );
+
+    if (dryRunEnabled) {
+      console.log("🚫 DRY RUN MODE: Skipping final 'Post' button click.");
+      console.log("✅ Dry run completed - content prepared but not posted.");
+
+      // ADDED: Visual indicator in the page
+      const dryRunBanner = document.createElement("div");
+      dryRunBanner.style.cssText = `
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        color: white;
+        padding: 15px 30px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: bold;
+        z-index: 999999;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      `;
+      dryRunBanner.textContent = "🚫 DRY RUN - Post NOT submitted";
+      document.body.appendChild(dryRunBanner);
+
+      return {
+        success: true,
+        message: "✅ Dry Run Complete: Content prepared (not posted)",
+      };
+    }
+
+    // --- ACTUAL POST SUBMISSION ---
+    console.log("📤 Proceeding to click 'Post' button...");
+    const postResult = await findAndClickPostButton();
+
+    if (postResult.success) {
+      console.log("✅ Post submitted successfully!");
+      return {
+        success: true,
+        message: "✅ Content posted and submitted successfully.",
+      };
+    } else {
+      console.error("❌ Failed to click Post button");
+      return {
+        success: false,
+        message: "❌ Content was added, but failed to click Post button.",
+      };
+    }
+  } catch (error) {
+    console.error("❌ Error during content posting:", error);
+    return { success: false, message: `Exception: ${error.message}` };
+  }
+}
+
+/**
+ * Converts a base64 data URL into a File object.
+ */
+async function dataURLtoFile(dataUrl, filename) {
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  return new File([blob], filename, { type: blob.type });
+}
+
+/**
+ * Attaches image via file input (proper method for Facebook)
+ */
+async function attachImageViaFileInput() {
+  try {
+    console.log("🔍 Looking for Photo/Video button or file input...");
+
+    const photoVideoButton = await findPhotoVideoButton();
+
+    if (photoVideoButton) {
+      console.log("✅ Found Photo/Video button, clicking...");
+      photoVideoButton.scrollIntoView({ behavior: "smooth", block: "center" });
+      await sleep(300);
+      photoVideoButton.click();
+      await sleep(1500);
+    } else {
+      console.log(
+        "ℹ️ Photo/Video button not found, looking directly for file input..."
+      );
+    }
+
+    console.log("🔍 Looking for file input element...");
+    let fileInput = await findFileInput();
+
+    if (!fileInput) {
+      console.error("❌ Could not find file input element.");
+      return false;
+    }
+
+    console.log("✅ File input found!");
+
+    console.log("📥 Requesting image from background script...");
+    const response = await chrome.runtime.sendMessage({
+      action: "getImageDataURL",
+      path: "JOB POST.png",
+    });
+
+    if (response.error || !response.dataURL) {
+      console.error(
+        "❌ Failed to fetch image from background:",
+        response.error
+      );
+      return false;
+    }
+    console.log(`✅ Image data received from background.`);
+
+    const imageFile = await dataURLtoFile(response.dataURL, "JOB POST.png");
+    console.log(`✅ File object created: ${imageFile.name}`);
+
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(imageFile);
+    fileInput.files = dataTransfer.files;
+
+    console.log("✅ File attached to input element.");
+
+    const changeEvent = new Event("change", { bubbles: true });
+    fileInput.dispatchEvent(changeEvent);
+
+    const inputEvent = new Event("input", { bubbles: true });
+    fileInput.dispatchEvent(inputEvent);
+
+    console.log("✅ Change event dispatched.");
+
+    await sleep(3000);
+
+    const imagePreview =
+      document.querySelector('img[src*="blob:"]') ||
+      document.querySelector('[aria-label*="Remove photo"]') ||
+      document.querySelector('[aria-label*="Remove image"]') ||
+      document.querySelector('[data-visualcompletion="media-vc-image"]') ||
+      document.querySelector('div[role="dialog"] img[src^="blob:"]');
+
+    if (imagePreview) {
+      console.log("✅ Image preview detected - attachment successful!");
+      return true;
+    } else {
+      console.warn("⚠️ No image preview detected after attachment.");
+      return false;
+    }
+  } catch (error) {
+    console.error("❌ Error attaching image:", error);
+    console.error("Error stack:", error.stack);
+    return false;
+  }
+}
+
+/**
+ * Find Photo/Video button in the composer dialog
+ */
+async function findPhotoVideoButton() {
+  const selectors = [
+    'div[role="dialog"] div[aria-label*="Photo/video"]',
+    'div[role="dialog"] div[aria-label*="Photo/Video"]',
+    'div[role="dialog"] div[aria-label*="Add photos/videos"]',
+    'div[aria-label*="Photo/video"][role="button"]',
+    'div[role="dialog"] div[aria-label*="Add photo"]',
+    'div[role="dialog"] div[aria-label*="Add a photo"]',
+  ];
+
+  for (const selector of selectors) {
+    const elements = document.querySelectorAll(selector);
+    for (const elem of elements) {
+      const style = window.getComputedStyle(elem);
+      const isVisible =
+        style.display !== "none" &&
+        style.visibility !== "hidden" &&
+        elem.offsetParent !== null;
+      const hasDimensions = elem.offsetWidth > 0 && elem.offsetHeight > 0;
+
+      if (isVisible && hasDimensions) {
+        return elem;
+      }
+    }
+  }
+
+  const buttons = document.querySelectorAll('div[role="button"], span');
+  for (const button of buttons) {
+    const text = button.textContent.trim();
+    if (text.match(/Photo\/video|Add photo/i)) {
+      const style = window.getComputedStyle(button);
+      const isVisible =
+        style.display !== "none" &&
+        style.visibility !== "hidden" &&
+        button.offsetParent !== null;
+
+      if (isVisible) {
+        return button;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Find file input element
+ */
+async function findFileInput(maxAttempts = 10) {
+  const fileInputSelectors = [
+    'div[role="dialog"] input[type="file"]',
+    'input[type="file"][accept*="image"]',
+    'input[type="file"][accept*="video"]',
+    'input[type="file"]',
+  ];
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    for (const selector of fileInputSelectors) {
+      const fileInput = document.querySelector(selector);
+      if (fileInput) {
+        console.log(`Found file input with selector: ${selector}`);
+        return fileInput;
+      }
+    }
+
+    if (attempt < maxAttempts - 1) {
+      console.log(
+        `File input not found, retrying... (${attempt + 1}/${maxAttempts})`
+      );
+      await sleep(500);
+    }
+  }
+
+  return null;
+}
+
+console.log(
+  "✅ Facebook Post Status Checker content script loaded (v1.7 - Fixed Text Pasting & Dry Run)"
+);
+
+
+
+================================================================================
+FILE 3/7: manifest.json
+File Name: manifest.json
+Full Path: D:\0. KHALID\EXTENSIONS\FB AUTO JOB POST\manifest.json
+File Size: 919 bytes
+================================================================================
+
+{
+  "manifest_version": 3,
+  "name": "Facebook Auto Job Post",
+  "version": "1.2.0",
+  "description": "Automatically check and update Facebook post statuses in your Excel file with column filtering",
+  "permissions": ["tabs", "scripting", "activeTab", "storage"],
+  "host_permissions": ["*://*.facebook.com/"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_title": "Facebook Auto Job Post"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.facebook.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["xlsx.full.min.js", "Fb Content URLS.xlsx", "JOB POST.png"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
+
+
+
+================================================================================
+FILE 4/7: merge-files.ps1
+File Name: merge-files.ps1
+Full Path: D:\0. KHALID\EXTENSIONS\FB AUTO JOB POST\merge-files.ps1
+File Size: 5309 bytes
+================================================================================
+
+# PowerShell script to merge all project files with their filenames into a single text output file
+
+$OutputFile = "merged_files_output.txt"
+$ExcludeFiles = @("merged_files_output.txt", "merge-files.js", "merge-files.ps1", "node_modules", ".git")
+$ExcludeExtensions = @(".png", ".jpg", ".jpeg", ".gif", ".ico", ".svg", ".webp", ".xlsx", ".xls", ".doc", ".docx", ".pdf", ".zip", ".rar", ".exe", ".dll", ".bin", ".woff", ".woff2", ".ttf", ".mp3", ".mp4", ".avi", ".mov", ".wav")
+$IncludeExtensions = @(".js", ".json", ".html", ".css", ".txt", ".md", ".xml", ".yaml", ".yml", ".ts", ".tsx", ".jsx", ".vue", ".py", ".java", ".cpp", ".c", ".h", ".hpp", ".cs", ".php", ".rb", ".go", ".rs", ".swift", ".kt", ".scala", ".sh", ".bat", ".ps1")
+
+function ShouldIncludeFile {
+    param([string]$FilePath)
+    
+    $FileName = Split-Path -Leaf $FilePath
+    $Extension = [System.IO.Path]::GetExtension($FilePath).ToLower()
+    
+    # Check exclude list
+    foreach ($excluded in $ExcludeFiles) {
+        if ($FileName -like "*$excluded*") {
+            return $false
+        }
+    }
+    
+    # Check binary extensions
+    if ($ExcludeExtensions -contains $Extension) {
+        return $false
+    }
+    
+    # Check include extensions
+    if ($Extension -and ($IncludeExtensions -contains $Extension)) {
+        return $true
+    }
+    
+    # Include files without extensions or known text files
+    $KnownTextFiles = @("manifest", "README", "LICENSE", ".gitignore", ".env")
+    foreach ($known in $KnownTextFiles) {
+        if ($FileName -like "*$known*") {
+            return $true
+        }
+    }
+    
+    return $true
+}
+
+function GetAllFiles {
+    param([string]$DirPath, [System.Collections.ArrayList]$ArrayOfFiles = @())
+    
+    try {
+        $Files = Get-ChildItem -Path $DirPath -File -Recurse -ErrorAction SilentlyContinue
+        
+        foreach ($File in $Files) {
+            if (ShouldIncludeFile $File.FullName) {
+                $ArrayOfFiles.Add($File.FullName) | Out-Null
+            }
+        }
+    }
+    catch {
+        Write-Warning "Could not process directory: $DirPath - $($_.Exception.Message)"
+    }
+    
+    return $ArrayOfFiles
+}
+
+# Main execution
+$ProjectRoot = Get-Location
+Write-Host "`n📁 Scanning directory: $ProjectRoot`n" -ForegroundColor Cyan
+
+$AllFiles = GetAllFiles -DirPath $ProjectRoot
+
+if ($AllFiles.Count -eq 0) {
+    Write-Host "❌ No files found to merge." -ForegroundColor Red
+    exit
+}
+
+Write-Host "✅ Found $($AllFiles.Count) file(s) to merge:`n" -ForegroundColor Green
+for ($i = 0; $i -lt $AllFiles.Count; $i++) {
+    $RelativePath = $AllFiles[$i].Replace($ProjectRoot.Path + "\", "").Replace($ProjectRoot.Path + "/", "")
+    Write-Host "  $($i + 1). $RelativePath" -ForegroundColor Gray
+}
+
+Write-Host "`n📝 Merging files into $OutputFile...`n" -ForegroundColor Cyan
+
+# Create output content
+$OutputContent = "=" * 80 + "`n"
+$OutputContent += "PROJECT FILES MERGED OUTPUT`n"
+$OutputContent += "Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`n"
+$OutputContent += "Project Root: $ProjectRoot`n"
+$OutputContent += "Total Files: $($AllFiles.Count)`n"
+$OutputContent += "=" * 80 + "`n`n"
+
+# Process each file
+for ($i = 0; $i -lt $AllFiles.Count; $i++) {
+    $FilePath = $AllFiles[$i]
+    $RelativePath = $FilePath.Replace($ProjectRoot.Path + "\", "").Replace($ProjectRoot.Path + "/", "")
+    $FileName = Split-Path -Leaf $FilePath
+    
+    try {
+        $FileContent = Get-Content -Path $FilePath -Raw -Encoding UTF8 -ErrorAction Stop
+        $FileSize = (Get-Item $FilePath).Length
+        
+        $OutputContent += "`n" + "=" * 80 + "`n"
+        $OutputContent += "FILE $($i + 1)/$($AllFiles.Count): $RelativePath`n"
+        $OutputContent += "File Name: $FileName`n"
+        $OutputContent += "Full Path: $FilePath`n"
+        $OutputContent += "File Size: $FileSize bytes`n"
+        $OutputContent += "=" * 80 + "`n`n"
+        $OutputContent += $FileContent
+        $OutputContent += "`n`n"
+        
+        Write-Host "  ✓ Processed: $RelativePath" -ForegroundColor Green
+    }
+    catch {
+        $OutputContent += "`n" + "=" * 80 + "`n"
+        $OutputContent += "FILE $($i + 1)/$($AllFiles.Count): $RelativePath`n"
+        $OutputContent += "[ERROR: Could not read file - $($_.Exception.Message)]`n"
+        $OutputContent += "=" * 80 + "`n`n"
+        
+        Write-Host "  ⚠ Error reading: $RelativePath - $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
+# Add footer
+$OutputContent += "`n" + "=" * 80 + "`n"
+$OutputContent += "END OF MERGED FILES`n"
+$OutputContent += "Total Files Merged: $($AllFiles.Count)`n"
+$OutputContent += "Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`n"
+$OutputContent += "=" * 80 + "`n"
+
+# Write output file
+try {
+    $OutputContent | Out-File -FilePath $OutputFile -Encoding UTF8 -NoNewline
+    $OutputSize = (Get-Item $OutputFile).Length
+    Write-Host "`n✅ Successfully merged $($AllFiles.Count) file(s) into $OutputFile" -ForegroundColor Green
+    Write-Host "📊 Output file size: $([math]::Round($OutputSize / 1KB, 2)) KB`n" -ForegroundColor Cyan
+}
+catch {
+    Write-Host "`n❌ Error writing output file: $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
+}
+
+
+
+
+================================================================================
+FILE 5/7: popup.html
+File Name: popup.html
+Full Path: D:\0. KHALID\EXTENSIONS\FB AUTO JOB POST\popup.html
+File Size: 4363 bytes
+================================================================================
+
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Facebook Post Status Checker</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="xlsx.full.min.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🚀 FB Auto Job Poster</h1>
+      </div>
+
+      <!-- Processing Options -->
+      <div class="options-section">
+        <div class="option-group">
+          <label>
+            <input type="checkbox" id="deletePendingCheckbox" checked />
+            <span>Delete Pending</span>
+          </label>
+          <label>
+            <input type="checkbox" id="joinGroupCheckbox" />
+            <span>Join Groups</span>
+          </label>
+          <label>
+            <input type="checkbox" id="createPostCheckbox" />
+            <span>Create Posts</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Dry Run Option -->
+      <div class="dry-run-section">
+        <label class="dry-run">
+          <input type="checkbox" id="dryRunCheckbox" />
+          <span>Dry Run</span>
+          <span class="dry-run-explanation"> No posts will be created </span>
+        </label>
+      </div>
+
+      <!-- Batch Settings -->
+      <div id="batchSettings" class="settings-section">
+        <div class="setting-item">
+          <label for="batchSizeInput">Batch Size</label>
+          <input type="number" id="batchSizeInput" min="1" max="20" value="5" />
+        </div>
+        <div class="setting-item">
+          <label for="cooldownInput">Cooldown (min)</label>
+          <input
+            type="number"
+            id="cooldownInput"
+            min="1"
+            max="180"
+            value="60"
+          />
+        </div>
+      </div>
+
+      <!-- Job Post Selection -->
+      <div id="jobPostSelection" class="hidden job-section">
+        <label for="jobPostSelect">Job Post:</label>
+        <select id="jobPostSelect">
+          <option value="python">Python Dev (Intern)</option>
+          <option value="internFlutter">Flutter Dev (Intern)</option>
+          <option value="juniorFlutter">Flutter Dev (Junior)</option>
+          <option value="juniorUiux">Junior UI/UX Designer</option>
+        </select>
+      </div>
+
+      <!-- NEW: Post Content Editor -->
+      <div id="postContentEditor" class="hidden post-editor-section">
+        <div class="editor-header">
+          <label for="postContentTextarea">Post Content</label>
+          <div class="editor-actions">
+            <button
+              id="resetContentBtn"
+              class="btn-icon"
+              title="Reset to default"
+            >
+              <span>↺</span>
+            </button>
+            <button
+              id="toggleEditorBtn"
+              class="btn-icon"
+              title="Collapse/Expand"
+            >
+              <span id="toggleIcon">▼</span>
+            </button>
+          </div>
+        </div>
+        <div id="editorBody" class="editor-body">
+          <textarea
+            id="postContentTextarea"
+            placeholder="Select a job post type to edit content..."
+            rows="12"
+          ></textarea>
+          <div class="editor-footer">
+            <span id="charCounter" class="char-counter">0 characters</span>
+            <span id="saveIndicator" class="save-indicator hidden"
+              >✓ Saved</span
+            >
+          </div>
+        </div>
+      </div>
+
+      <!-- Control Buttons -->
+      <div class="button-group">
+        <button id="startBtn" class="btn btn-success">
+          <span class="btn-text">⚡ Start</span>
+        </button>
+        <button id="stopBtn" class="btn btn-danger hidden">
+          <span class="btn-text">⛔ Stop</span>
+        </button>
+      </div>
+
+      <!-- Status messages -->
+      <div id="statusMessage" class="status-message hidden"></div>
+
+      <!-- Progress Info -->
+      <div id="progressInfo" class="hidden progress-section">
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div id="progressCounter">0 / 0</div>
+        <div id="progressText"></div>
+        <div id="currentStatus"></div>
+      </div>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
+
+
+
+================================================================================
+FILE 6/7: popup.js
+File Name: popup.js
+Full Path: D:\0. KHALID\EXTENSIONS\FB AUTO JOB POST\popup.js
+File Size: 33420 bytes
+================================================================================
+
+/**
+ * Facebook Post Status Checker Extension
+ * Version 2.5 - Auto-download on stop & complete with partial data saving
+ */
+
+// Global variables
+let workbook = null;
+let updatedData = null;
+let isProcessing = false;
+let messageListener = null;
+
+let processingOptions = {
+  runDeleteTask: true,
+  runJoinTask: false,
+  runPostTask: false,
+  isDryRun: false,
+  batchSize: 5,
+  cooldownMinutes: 60,
+  selectedPostKey: "python",
+};
+
+// Add these to the existing global variables section
+let customPostContent = {}; // Store custom edited content
+let isEditorCollapsed = false;
+
+// DOM elements
+const startBtn = document.getElementById("startBtn");
+const stopBtn = document.getElementById("stopBtn");
+const statusMessage = document.getElementById("statusMessage");
+const progressInfo = document.getElementById("progressInfo");
+const progressText = document.getElementById("progressText");
+const currentStatus = document.getElementById("currentStatus");
+const deletePendingCheckbox = document.getElementById("deletePendingCheckbox");
+const joinGroupCheckbox = document.getElementById("joinGroupCheckbox");
+const createPostCheckbox = document.getElementById("createPostCheckbox");
+const jobPostSelection = document.getElementById("jobPostSelection");
+const dryRunCheckbox = document.getElementById("dryRunCheckbox");
+const batchSizeInput = document.getElementById("batchSizeInput");
+const cooldownInput = document.getElementById("cooldownInput");
+const progressBar = document.getElementById("progressBar");
+const progressCounter = document.getElementById("progressCounter");
+const batchSettingsDiv = document.getElementById("batchSettings");
+const jobPostSelect = document.getElementById("jobPostSelect");
+const postContentEditor = document.getElementById("postContentEditor");
+const postContentTextarea = document.getElementById("postContentTextarea");
+const resetContentBtn = document.getElementById("resetContentBtn");
+const toggleEditorBtn = document.getElementById("toggleEditorBtn");
+const toggleIcon = document.getElementById("toggleIcon");
+const charCounter = document.getElementById("charCounter");
+const saveIndicator = document.getElementById("saveIndicator");
+const editorBody = document.getElementById("editorBody");
+
+// Save current options to state
+function saveCurrentOptions() {
+  processingOptions = {
+    runDeleteTask: deletePendingCheckbox.checked,
+    runJoinTask: joinGroupCheckbox.checked,
+    runPostTask: createPostCheckbox.checked,
+    isDryRun: dryRunCheckbox.checked,
+    batchSize: parseInt(batchSizeInput.value) || 5,
+    cooldownMinutes: parseInt(cooldownInput.value) || 60,
+    selectedPostKey: jobPostSelect?.value || "python",
+  };
+  chrome.storage.local.set({ processingOptions });
+}
+
+// Restore options from state
+// Restore options from state
+async function restoreOptions() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(["processingOptions"], (result) => {
+      if (result.processingOptions) {
+        processingOptions = result.processingOptions;
+        deletePendingCheckbox.checked = processingOptions.runDeleteTask;
+        joinGroupCheckbox.checked = processingOptions.runJoinTask;
+        createPostCheckbox.checked = processingOptions.runPostTask;
+        dryRunCheckbox.checked = processingOptions.isDryRun;
+        if (batchSizeInput) batchSizeInput.value = processingOptions.batchSize;
+        if (cooldownInput)
+          cooldownInput.value = processingOptions.cooldownMinutes;
+        if (jobPostSelect)
+          jobPostSelect.value = processingOptions.selectedPostKey;
+
+        // FIX: Show editor and load content if Create Posts is checked
+        if (processingOptions.runPostTask) {
+          jobPostSelection.classList.remove("hidden");
+          postContentEditor.classList.remove("hidden");
+        }
+      }
+      resolve();
+    });
+  });
+}
+
+// Disable/enable options UI
+function toggleOptionsUI(disable) {
+  deletePendingCheckbox.disabled = disable;
+  joinGroupCheckbox.disabled = disable;
+  createPostCheckbox.disabled = disable;
+  dryRunCheckbox.disabled = disable;
+  if (batchSizeInput) batchSizeInput.disabled = disable;
+  if (cooldownInput) cooldownInput.disabled = disable;
+  if (jobPostSelect) jobPostSelect.disabled = disable;
+  const optionsSection = document.querySelector(".options-section");
+  if (optionsSection) optionsSection.style.opacity = disable ? "0.6" : "1";
+  if (batchSettingsDiv) batchSettingsDiv.style.opacity = disable ? "0.6" : "1";
+  jobPostSelection.style.opacity = disable ? "0.6" : "1";
+}
+
+// Event listeners
+startBtn.addEventListener("click", startProcessing);
+stopBtn.addEventListener("click", stopProcessing);
+
+// Show/hide job post selection based on the "Initiate Posts" checkbox
+// Show/hide job post selection based on the "Initiate Posts" checkbox
+createPostCheckbox.addEventListener("change", () => {
+  if (createPostCheckbox.checked) {
+    jobPostSelection.classList.remove("hidden");
+    postContentEditor.classList.remove("hidden");
+
+    // FIX: Load content for currently selected job type
+    const currentSelection = jobPostSelect.value;
+    console.log(
+      `✅ Create Posts enabled, loading content for: ${currentSelection}`
+    );
+    loadContentIntoEditor();
+  } else {
+    jobPostSelection.classList.add("hidden");
+    postContentEditor.classList.add("hidden");
+  }
+});
+
+function stopProcessing() {
+  if (!isProcessing) return;
+  stopBtn.disabled = true;
+  stopBtn.querySelector(".btn-text").textContent = "Stopping...";
+  showStatus("⛔ Stop requested - saving current progress...", "warning");
+  chrome.runtime.sendMessage({ action: "stopProcessing" });
+}
+
+async function startProcessing() {
+  const runDeleteTask = deletePendingCheckbox.checked;
+  const runJoinTask = joinGroupCheckbox.checked;
+  const runPostTask = createPostCheckbox.checked;
+  const isDryRun = dryRunCheckbox.checked === true;
+
+  // READ BATCH SETTINGS
+  const batchSize =
+    parseInt(document.getElementById("batchSizeInput").value) || 5;
+  const cooldownMinutes =
+    parseInt(document.getElementById("cooldownInput").value) || 60;
+
+  if (!runDeleteTask && !runJoinTask && !runPostTask) {
+    showStatus("Please select at least one task to perform.", "warning");
+    return;
+  }
+
+  // Join Groups is now optional - posts will attempt on all groups if not checked
+
+  // Validation for batch settings
+  if (batchSize < 1 || batchSize > 20) {
+    showStatus("Batch size must be between 1 and 20.", "warning");
+    return;
+  }
+
+  if (cooldownMinutes < 1 || cooldownMinutes > 180) {
+    showStatus("Cooldown must be between 1 and 180 minutes.", "warning");
+    return;
+  }
+
+  let selectedPostKey = null;
+  let postContent = null;
+  if (runPostTask) {
+    selectedPostKey = jobPostSelect?.value || "python";
+    if (!selectedPostKey) {
+      showStatus("Please select a job post to continue.", "warning");
+      return;
+    }
+    // Get current content (custom or default)
+    postContent = getCurrentPostContent(selectedPostKey);
+
+    if (!postContent || postContent.trim() === "") {
+      showStatus("Post content is empty. Please add content.", "warning");
+      return;
+    }
+
+    console.log(`📋 Selected job post: ${selectedPostKey}`);
+    console.log(`📋 Content length: ${postContent.length} characters`);
+  }
+
+  if (isProcessing) {
+    showStatus("Processing is already in progress.", "warning");
+    return;
+  }
+  // SAVE OPTIONS AND DISABLE UI
+  saveCurrentOptions();
+  toggleOptionsUI(true);
+
+  isProcessing = true;
+  startBtn.classList.add("hidden");
+  stopBtn.classList.remove("hidden");
+  stopBtn.disabled = false;
+  stopBtn.querySelector(".btn-text").textContent = "Stop";
+  progressInfo.classList.remove("hidden");
+
+  if (isDryRun) {
+    showStatus(
+      "🚫 DRY RUN MODE - Posts will be prepared but not submitted",
+      "warning"
+    );
+  } else {
+    showStatus("Loading data file...", "info");
+  }
+
+  try {
+    const fileUrl = chrome.runtime.getURL("Fb Content URLS.xlsx");
+    const response = await fetch(fileUrl);
+    if (!response.ok) throw new Error("Could not load 'Fb Content URLS.xlsx'.");
+
+    const arrayBuffer = await response.arrayBuffer();
+    workbook = XLSX.read(arrayBuffer, { type: "array" });
+
+    // **NEW: Save workbook to storage for persistence**
+    const wbout = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+    const base64Workbook = arrayBufferToBase64(wbout);
+    await chrome.storage.local.set({
+      savedWorkbook: base64Workbook,
+      workbookTimestamp: Date.now(),
+    });
+    console.log("✅ Workbook saved to storage for persistence");
+
+    const firstSheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[firstSheetName];
+    const originalData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+    updatedData = JSON.parse(JSON.stringify(originalData));
+    const headers = updatedData[0] || [];
+
+    const urlColIndex = headers.findIndex(
+      (h) => h?.toString().toLowerCase().trim() === "url"
+    );
+    const groupLinkColIndex = headers.findIndex(
+      (h) => h?.toString().toLowerCase().trim() === "group link"
+    );
+    let stateColIndex = headers.findIndex((h) =>
+      h?.toString().toLowerCase().includes("post state")
+    );
+    if (runDeleteTask && stateColIndex === -1) {
+      headers.push("Post State");
+      stateColIndex = headers.length - 1;
+    }
+    let countColIndex = headers.findIndex((h) =>
+      h?.toString().toLowerCase().includes("post count")
+    );
+    if (runDeleteTask && countColIndex === -1) {
+      headers.push("Post Count");
+      countColIndex = headers.length - 1;
+    }
+    let joinStatusColIndex = headers.findIndex(
+      (h) => h?.toString().toLowerCase().trim() === "join status"
+    );
+    if (runJoinTask && joinStatusColIndex === -1) {
+      const insertIndex =
+        groupLinkColIndex !== -1 ? groupLinkColIndex + 1 : headers.length;
+      headers.splice(insertIndex, 0, "Join Status");
+      updatedData.forEach((row, i) => i > 0 && row.splice(insertIndex, 0, ""));
+    }
+    joinStatusColIndex = headers.findIndex(
+      (h) => h?.toString().toLowerCase().trim() === "join status"
+    );
+    let postStatusColIndex = headers.findIndex(
+      (h) => h?.toString().toLowerCase().trim() === "post status"
+    );
+    if (runPostTask && postStatusColIndex === -1) {
+      const insertIndex =
+        joinStatusColIndex !== -1 ? joinStatusColIndex + 1 : headers.length;
+      headers.splice(insertIndex, 0, "Post Status");
+      updatedData.forEach((row, i) => i > 0 && row.splice(insertIndex, 0, ""));
+    }
+    postStatusColIndex = headers.findIndex(
+      (h) => h?.toString().toLowerCase().trim() === "post status"
+    );
+
+    const urlsForDeleteTask = [];
+    const urlsForPostTask = [];
+    for (let i = 1; i < updatedData.length; i++) {
+      const row = updatedData[i] || [];
+      if (
+        runDeleteTask &&
+        urlColIndex !== -1 &&
+        row[urlColIndex]?.toString().includes("facebook.com")
+      ) {
+        urlsForDeleteTask.push({
+          rowIndex: i,
+          url: row[urlColIndex].toString(),
+        });
+      }
+      if (
+        (runJoinTask || runPostTask) &&
+        groupLinkColIndex !== -1 &&
+        row[groupLinkColIndex]?.toString().includes("facebook.com")
+      ) {
+        urlsForPostTask.push({
+          rowIndex: i,
+          groupLink: row[groupLinkColIndex].toString(),
+        });
+      }
+    }
+
+    if (runDeleteTask && urlsForDeleteTask.length === 0)
+      throw new Error(
+        "Delete task selected, but no valid URLs found in 'URL' column."
+      );
+    if ((runJoinTask || runPostTask) && urlsForPostTask.length === 0)
+      throw new Error(
+        "Join/Post task selected, but no valid URLs found in 'Group Link' column."
+      );
+
+    const taskSummary = `Tasks queued: ${urlsForDeleteTask.length} delete, ${
+      urlsForPostTask.length
+    } join/post. Batch: ${batchSize}, Cooldown: ${cooldownMinutes}m. ${
+      isDryRun ? "🚫 DRY RUN MODE" : "Starting..."
+    }`;
+    showStatus(taskSummary, isDryRun ? "warning" : "info");
+
+    console.log(`📤 Sending to background script:`);
+    console.log(`   - isDryRun: ${isDryRun} (type: ${typeof isDryRun})`);
+    console.log(`   - selectedPostKey: ${selectedPostKey}`);
+    console.log(`   - batchSize: ${batchSize}`);
+    console.log(`   - cooldownMinutes: ${cooldownMinutes}`);
+
+    setupMessageListener();
+    chrome.runtime.sendMessage({
+      action: "startProcessing",
+      data: {
+        updatedData,
+        runDeleteTask,
+        runJoinTask,
+        runPostTask,
+        urlsForDeleteTask,
+        urlsForPostTask,
+        stateColIndex,
+        countColIndex,
+        joinStatusColIndex,
+        postStatusColIndex,
+        autoDeletePending: deletePendingCheckbox.checked,
+        selectedPostKey: selectedPostKey,
+        postContent: postContent, // NEW: Send custom content
+        isDryRun: isDryRun,
+        batchSize: batchSize,
+        cooldownMinutes: cooldownMinutes,
+      },
+    });
+  } catch (error) {
+    showStatus(`Error: ${error.message}`, "error");
+    console.error("Processing error:", error);
+    cleanupProcessing();
+  }
+}
+
+/**
+ * NEW: Convert ArrayBuffer to Base64
+ */
+function arrayBufferToBase64(buffer) {
+  let binary = "";
+  const bytes = new Uint8Array(buffer);
+  const len = bytes.byteLength;
+  for (let i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return window.btoa(binary);
+}
+
+/**
+ * ===================================================================
+ * POST CONTENT EDITOR FUNCTIONALITY
+ * ===================================================================
+ */
+
+// Default job post templates (moved from background.js)
+const defaultJobPosts = {
+  python: `🚀 We're Hiring: Python Dev (Intern) 🚀
+We are looking for a passionate Python Dev (Intern) to join our team!
+If you love coding and want hands-on experience, this is your chance!
+.
+🎓 Requirements:
+- Basic knowledge of Python programming
+- Familiarity with libraries like pandas, openpyxl, python-docx (plus point)
+- Good communication & teamwork skills
+.
+🛠️ Responsibilities:
+- ✅ Write and maintain Python scripts for automating tasks with Excel and Word documents
+- ✅ Collaborate with the team to identify and implement automation solutions
+
+📍 Location: Rampura, Dhaka (Office-based, no remote work)
+
+🕘 Working Hours:
+- 9:00 AM – 6:00 PM
+- Weekly 5 days (Sunday to Thursday)
+- Holidays: Friday & Saturday
+
+💰 Salary: BDT 10,000 – 12,000 (Based on skills & experience)
+.
+💼 Perks & Benefits:
+- 3-month paid internship
+- Opportunity for a full-time role (based on performance)
+- Supportive and Islamic work environment
+.
+✍️ To Apply:
+👉 Apply Here: https://career.irdfoundation.com/jobs/2`,
+
+  internFlutter: `🚀 We're Hiring: Flutter Developer (Fresher)🚀 
+We are looking for a passionate Flutter Developer (Fresher) to join our team! If you love coding and want hands-on experience, this is your chance!
+.
+✅ What We're Looking For:
+- Good at Flutter UI (personal or academic projects count!).
+- Basic understanding of Clean Architecture.
+- Familiarity with state management, specifically GetX.
+.
+📍 Location:
+- Rampura, Dhaka (Office-based, no remote work)
+.
+🕘 Working Hours:
+- 9:00 AM – 6:00 PM
+- Weekly 5 days (Sunday to Thursday)
+- Holidays: Friday & Saturday
+💰 Salary: BDT 10,000 – 12,000 (Based on skills & experience)
+.
+💼 Perks & Benefits:
+- 3-month paid internship
+- Opportunity for a full-time role (based on performance)
+- Supportive and Islamic work environment
+.
+✍️ To Apply:
+👉 Apply Here: https://career.irdfoundation.com/jobs/4`,
+
+  juniorFlutter: `🚀 We're Hiring: Jr. Flutter Developer 🚀
+
+Are you a passionate Flutter developer ready to take the next step in your career? Join IRD Foundation, a growing organization working on impactful digital products, and help us build beautiful, high-performance cross-platform apps!
+.
+💡 What You'll Do:
+✅ Develop and maintain mobile applications using Flutter for both iOS and Android
+✅ Translate UI/UX designs into responsive and visually appealing code
+✅ Collaborate with the team to define, design, and ship new features
+✅ Write clean, maintainable code following best practices like Clean Architecture
+.
+🎓 Requirements:
+✅ Good at Flutter UI
+✅ Strong understanding of Clean Architecture
+✅ Proficiency with GetX state management
+✅ Good communication and teamwork skills
+.
+⭐ Nice to Have:
+✨ Portfolio of personal projects on GitHub
+✨ Familiarity with RESTful APIs and integrating third-party libraries
+.
+📍 Location:
+Rampura, Dhaka (Office-based, no remote work)
+.
+🕘 Working Hours:
+9:00 AM – 6:00 PM
+Weekly 5 days (Sunday to Thursday)
+Holidays: Friday & Saturday
+.
+💰 Salary:
+BDT 25,000 – 35,000 (Based on skills & experience)
+.
+💼 Perks & Benefits:
+✨ Full-time position
+✨ Special performance bonus
+✨ Supportive and Islamic work environment
+.
+📩 How to Apply:
+Mail your CV to: hr.irdfoundation@gmail.com
+
+Mail Subject: 'Jr. Flutter Developer Recruitment'
+Please include your LinkedIn Profile, Facebook ID, and Mobile Number
+.
+🌐 Visit: www.irdfoundation.com`,
+
+  juniorUiux: `🚀 We're Hiring: Jr. UI/UX Designer 🚀
+
+Are you passionate about crafting beautiful and intuitive user experiences? IRD Foundation is looking for a creative Jr. UI/UX Designer to help us shape the look and feel of our innovative digital products!
+.
+💡 What You'll Do:
+Design user-centric interfaces for our web and mobile applications.
+.
+🎓 Requirements:
+✅ A strong portfolio showcasing your design skills (Dribbble/Behance is a must)
+✅ Proficiency in Figma
+.
+⭐ Nice to Have:
+Knowledge of Adobe Photoshop & Illustrator
+Basic understanding of front-end development principles
+.
+📍 Location:
+Remote (Work from home)
+.
+🕘 Working Hours:
+8:45 AM – 6:00 PM
+Weekly 5 days (Sunday to Thursday)
+.
+💰 Salary:
+BDT 25,000 – 30,000 (Based on skills & experience)
+.
+💼 Perks & Benefits:
+✨ Full-time position
+✨ Special performance bonus
+✨ Supportive and Islamic work environment
+.
+📩 How to Apply:
+Apply Here: [https://career.irdfoundation.com/jobs/3](https://career.irdfoundation.com/jobs/3)`,
+};
+
+/**
+ * Load custom post content from storage
+ */
+async function loadCustomPostContent() {
+  const result = await chrome.storage.local.get(["customPostContent"]);
+  if (result.customPostContent) {
+    customPostContent = result.customPostContent;
+    console.log("✅ Custom post content loaded from storage");
+  }
+}
+
+/**
+ * Save custom post content to storage
+ */
+async function saveCustomPostContent() {
+  await chrome.storage.local.set({ customPostContent });
+  showSaveIndicator();
+  console.log("✅ Custom post content saved to storage");
+}
+
+/**
+ * Get current post content (custom or default)
+ */
+function getCurrentPostContent(postKey) {
+  return customPostContent[postKey] || defaultJobPosts[postKey] || "";
+}
+
+/**
+ * Update character counter
+ */
+function updateCharCounter() {
+  const length = postContentTextarea.value.length;
+  charCounter.textContent = `${length} character${length !== 1 ? "s" : ""}`;
+}
+
+/**
+ * Show save indicator briefly
+ */
+function showSaveIndicator() {
+  saveIndicator.classList.remove("hidden");
+  setTimeout(() => {
+    saveIndicator.classList.add("hidden");
+  }, 2000);
+}
+
+/**
+ * Load content into editor when job type changes
+ */
+function loadContentIntoEditor() {
+  const selectedPost = jobPostSelect.value;
+
+  console.log(`📄 Loading content for job type: ${selectedPost}`);
+
+  if (!selectedPost) {
+    console.log("⚠️ No job type selected");
+    postContentTextarea.value = "";
+    updateCharCounter();
+    return;
+  }
+
+  const content = getCurrentPostContent(selectedPost);
+  console.log(`✅ Loaded ${content.length} characters for ${selectedPost}`);
+
+  postContentTextarea.value = content;
+  updateCharCounter();
+}
+
+/**
+ * Reset content to default
+ */
+function resetToDefaultContent() {
+  const selectedPost = jobPostSelect.value;
+  if (!selectedPost) return;
+
+  if (confirm("Reset to default content? Any custom changes will be lost.")) {
+    // Remove custom content for this post type
+    delete customPostContent[selectedPost];
+    saveCustomPostContent();
+
+    // Reload default content
+    loadContentIntoEditor();
+
+    showStatus("✅ Content reset to default", "success");
+    setTimeout(() => {
+      statusMessage.classList.add("hidden");
+    }, 2000);
+  }
+}
+
+/**
+ * Toggle editor collapse/expand
+ */
+function toggleEditor() {
+  isEditorCollapsed = !isEditorCollapsed;
+
+  if (isEditorCollapsed) {
+    editorBody.classList.add("collapsed");
+    toggleIcon.textContent = "▶";
+  } else {
+    editorBody.classList.remove("collapsed");
+    toggleIcon.textContent = "▼";
+  }
+
+  // Save state
+  chrome.storage.local.set({ isEditorCollapsed });
+}
+
+/**
+ * Restore editor collapsed state
+ */
+async function restoreEditorState() {
+  const result = await chrome.storage.local.get(["isEditorCollapsed"]);
+  if (result.isEditorCollapsed) {
+    isEditorCollapsed = result.isEditorCollapsed;
+    if (isEditorCollapsed) {
+      editorBody.classList.add("collapsed");
+      toggleIcon.textContent = "▶";
+    }
+  }
+}
+
+// Event Listeners for Editor
+jobPostSelect.addEventListener("change", loadContentIntoEditor);
+
+postContentTextarea.addEventListener("input", () => {
+  updateCharCounter();
+
+  // Auto-save after 1 second of no typing
+  clearTimeout(window.contentSaveTimeout);
+  window.contentSaveTimeout = setTimeout(() => {
+    const selectedPost = jobPostSelect.value;
+    if (selectedPost) {
+      customPostContent[selectedPost] = postContentTextarea.value;
+      saveCustomPostContent();
+    }
+  }, 1000);
+});
+
+resetContentBtn.addEventListener("click", resetToDefaultContent);
+toggleEditorBtn.addEventListener("click", toggleEditor);
+
+/**
+ * ===================================================================
+ * END POST CONTENT EDITOR FUNCTIONALITY
+ * ===================================================================
+ */
+
+/**
+ * NEW: Convert Base64 to ArrayBuffer
+ */
+function base64ToArrayBuffer(base64) {
+  const binary_string = window.atob(base64);
+  const len = binary_string.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary_string.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+/**
+ * Restore countdown display from saved state
+ */
+function restoreCountdown(countdownState) {
+  if (!countdownState || !countdownState.endTime) return;
+
+  const now = Date.now();
+  const endTime = countdownState.endTime;
+
+  if (now >= endTime) {
+    return;
+  }
+
+  const remainingMs = endTime - now;
+  const remainingSeconds = Math.floor(remainingMs / 1000);
+  const hours = Math.floor(remainingSeconds / 3600);
+  const minutes = Math.floor((remainingSeconds % 3600) / 60);
+  const seconds = remainingSeconds % 60;
+
+  const timeString = `${hours.toString().padStart(2, "0")}:${minutes
+    .toString()
+    .padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+
+  progressText.textContent = `⏳ Cooldown after Batch ${countdownState.batchNumber}`;
+  currentStatus.textContent = `Next batch in: ${timeString}`;
+  currentStatus.style.background =
+    "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)";
+  currentStatus.style.animation = "countdownPulse 1s ease-in-out infinite";
+
+  document.title = `⏳ ${timeString} - FB Auto Post`;
+
+  const interval = setInterval(() => {
+    const now = Date.now();
+    if (now >= endTime) {
+      clearInterval(interval);
+      return;
+    }
+
+    const remainingMs = endTime - now;
+    const remainingSeconds = Math.floor(remainingMs / 1000);
+    const hours = Math.floor(remainingSeconds / 3600);
+    const minutes = Math.floor((remainingSeconds % 3600) / 60);
+    const seconds = remainingSeconds % 60;
+
+    const timeString = `${hours.toString().padStart(2, "0")}:${minutes
+      .toString()
+      .padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+
+    currentStatus.textContent = `Next batch in: ${timeString}`;
+    document.title = `⏳ ${timeString} - FB Auto Post`;
+  }, 1000);
+
+  window.countdownInterval = interval;
+}
+
+// Update progress bar
+function updateProgressBar(current, total) {
+  const percentage = total > 0 ? (current / total) * 100 : 0;
+  if (progressBar) {
+    progressBar.style.width = `${percentage}%`;
+  }
+  if (progressCounter) {
+    progressCounter.textContent = `${current} / ${total} groups posted`;
+  }
+}
+
+function setupMessageListener() {
+  if (messageListener) {
+    chrome.runtime.onMessage.removeListener(messageListener);
+  }
+  messageListener = (message, sender, sendResponse) => {
+    if (message.action === "progressUpdate") {
+      updateProgress(message.data);
+    } else if (message.action === "processingComplete") {
+      handleProcessingComplete(message.data);
+    } else if (message.action === "countdownUpdate") {
+      updateCountdown(message.data);
+    }
+    return true;
+  };
+  chrome.runtime.onMessage.addListener(messageListener);
+}
+
+function updateProgress(data) {
+  progressText.textContent = `Processing URL ${data.current} of ${data.total}`;
+  currentStatus.textContent = data.status;
+
+  if (data.successCount !== undefined && data.totalPosts !== undefined) {
+    updateProgressBar(data.successCount, data.totalPosts);
+  }
+}
+
+/**
+ * Update countdown display
+ */
+function updateCountdown(data) {
+  const { batchNumber, timeRemaining, remainingSeconds, totalSeconds } = data;
+
+  progressText.textContent = `⏳ Cooldown after Batch ${batchNumber}`;
+  currentStatus.textContent = `Next batch in: ${timeRemaining}`;
+  currentStatus.style.background =
+    "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)";
+  currentStatus.style.animation = "countdownPulse 1s ease-in-out infinite";
+
+  document.title = `⏳ ${timeRemaining} - FB Auto Post`;
+}
+
+/**
+ * IMPROVED: Handle processing complete with guaranteed download
+ */
+async function handleProcessingComplete(data) {
+  console.log("📥 Processing complete received:", data);
+
+  updatedData = data.updatedData;
+  progressInfo.classList.add("hidden");
+
+  // Check if we have any data to save
+  if (!updatedData || updatedData.length === 0) {
+    showStatus("⚠️ No data available to save.", "warning");
+    cleanupProcessing();
+    return;
+  }
+
+  // **NEW: Restore workbook from storage if needed**
+  if (!workbook) {
+    console.log("📂 Workbook not in memory, restoring from storage...");
+    const result = await chrome.storage.local.get(["savedWorkbook"]);
+    if (result.savedWorkbook) {
+      const arrayBuffer = base64ToArrayBuffer(result.savedWorkbook);
+      workbook = XLSX.read(arrayBuffer, { type: "array" });
+      console.log("✅ Workbook restored from storage");
+    }
+  }
+
+  // Determine if it was a partial or complete save
+  const wasPartial = data.wasPartial || false;
+  const statusMsg = wasPartial
+    ? "⚠️ Process stopped - saving partial progress..."
+    : "✅ Process completed! Preparing download...";
+
+  showStatus(statusMsg, wasPartial ? "warning" : "success");
+
+  // Always attempt to download if we have data
+  await autoSaveAndDownload(wasPartial);
+  cleanupProcessing();
+}
+
+function cleanupProcessing() {
+  isProcessing = false;
+  stopBtn.classList.add("hidden");
+  startBtn.classList.remove("hidden");
+  startBtn.disabled = false;
+  startBtn.querySelector(".btn-text").textContent = "Start Processing";
+
+  toggleOptionsUI(false);
+
+  if (messageListener) {
+    chrome.runtime.onMessage.removeListener(messageListener);
+    messageListener = null;
+  }
+
+  if (window.countdownInterval) {
+    clearInterval(window.countdownInterval);
+    window.countdownInterval = null;
+  }
+
+  document.title = "Facebook Auto Job Post";
+}
+
+/**
+ * IMPROVED: Auto save and download with better error handling
+ */
+async function autoSaveAndDownload(isPartial = false) {
+  try {
+    console.log("💾 Starting save process...");
+
+    // **NEW: Restore workbook from storage if not available**
+    if (!workbook || !workbook.SheetNames || workbook.SheetNames.length === 0) {
+      console.log(
+        "📂 Workbook not available, attempting to restore from storage..."
+      );
+      const result = await chrome.storage.local.get(["savedWorkbook"]);
+
+      if (result.savedWorkbook) {
+        const arrayBuffer = base64ToArrayBuffer(result.savedWorkbook);
+        workbook = XLSX.read(arrayBuffer, { type: "array" });
+        console.log("✅ Workbook restored from storage");
+      } else {
+        showStatus("❌ Cannot save: workbook data not found.", "error");
+        return;
+      }
+    }
+
+    if (!updatedData || updatedData.length === 0) {
+      showStatus("⚠️ No data to save.", "warning");
+      return;
+    }
+
+    console.log(`📊 Saving ${updatedData.length} rows...`);
+
+    const newWorksheet = XLSX.utils.aoa_to_sheet(updatedData);
+    const firstSheetName = workbook.SheetNames[0];
+    workbook.Sheets[firstSheetName] = newWorksheet;
+    const wbout = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+    const blob = new Blob([wbout], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+
+    // Different filename for partial saves
+    const timestamp = new Date()
+      .toISOString()
+      .replace(/[:.]/g, "-")
+      .slice(0, -5);
+    a.download = isPartial
+      ? `facebook_posts_partial_${timestamp}.xlsx`
+      : `facebook_posts_complete_${timestamp}.xlsx`;
+
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    const successMsg = isPartial
+      ? "✅ Partial data downloaded successfully!"
+      : "✅ Complete data downloaded successfully!";
+
+    showStatus(successMsg, "success");
+    console.log("✅ File downloaded successfully");
+
+    // **NEW: Clean up storage after successful download**
+    await chrome.storage.local.remove(["savedWorkbook", "workbookTimestamp"]);
+
+    // Don't auto-close on partial saves
+    if (!isPartial) {
+      setTimeout(() => {
+        // Only close if user hasn't started new processing
+        if (!isProcessing) {
+          window.close();
+        }
+      }, 3000);
+    }
+  } catch (error) {
+    console.error("❌ Download error:", error);
+    showStatus(`Download failed: ${error.message}`, "error");
+  }
+}
+
+function showStatus(message, type) {
+  statusMessage.textContent = message;
+  statusMessage.className = `status-message ${type}`;
+  statusMessage.classList.remove("hidden");
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  console.log("🔄 Popup loaded, initializing...");
+
+  // Step 1: Load custom content and editor state first
+  await loadCustomPostContent();
+  await restoreEditorState();
+
+  // Step 2: Restore all options (this sets checkbox states and dropdown value)
+  await restoreOptions();
+
+  // Step 3: NOW load the content into editor based on current selection
+  // This happens AFTER restoreOptions so jobPostSelect.value is already set
+  if (createPostCheckbox.checked) {
+    console.log(
+      `📝 Create Posts is checked, loading content for: ${jobPostSelect.value}`
+    );
+    loadContentIntoEditor(); // This will now use the correct jobPostSelect.value
+  }
+
+  // Step 4: Check for background processing state
+  chrome.runtime.sendMessage(
+    { action: "getProcessingState" },
+    async (response) => {
+      if (response?.state?.isActive) {
+        console.log("♻️ Processing is active, restoring UI state...");
+        isProcessing = true;
+        toggleOptionsUI(true);
+        startBtn.classList.add("hidden");
+        stopBtn.classList.remove("hidden");
+        progressInfo.classList.remove("hidden");
+        showStatus("Processing resumed in background.", "info");
+        setupMessageListener();
+
+        if (response.state.countdownState) {
+          restoreCountdown(response.state.countdownState);
+        }
+
+        if (
+          response.state.successCount !== undefined &&
+          response.state.totalPosts !== undefined
+        ) {
+          updateProgressBar(
+            response.state.successCount,
+            response.state.totalPosts
+          );
+        }
+
+        // Restore workbook from storage when resuming
+        const result = await chrome.storage.local.get(["savedWorkbook"]);
+        if (result.savedWorkbook) {
+          const arrayBuffer = base64ToArrayBuffer(result.savedWorkbook);
+          workbook = XLSX.read(arrayBuffer, { type: "array" });
+          console.log("✅ Workbook restored for resumed session");
+        }
+      }
+    }
+  );
+
+  console.log("✅ Popup initialization complete");
+});
+
+
+
+================================================================================
+FILE 7/7: styles.css
+File Name: styles.css
+Full Path: D:\0. KHALID\EXTENSIONS\FB AUTO JOB POST\styles.css
+File Size: 11362 bytes
+================================================================================
+
+/**
+ * Enhanced UI - Facebook Post Checker
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #1a202c;
+  line-height: 1.5;
+}
+
+.container {
+  width: 360px;
+  padding: 20px;
+  background: #ffffff;
+  min-height: 100px;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+/* Header */
+.header {
+  margin-bottom: 18px;
+  text-align: center;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a202c;
+  letter-spacing: -0.3px;
+}
+
+/* Options Section */
+.options-section {
+  margin-bottom: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.option-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.option-group label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  user-select: none;
+  padding: 6px 8px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+
+.option-group label:hover {
+  background-color: #e8edf5;
+}
+
+.option-group input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  margin: 0;
+  accent-color: #667eea;
+}
+
+.option-group label span {
+  font-weight: 500;
+  color: #2d3748;
+}
+
+/* Dry Run Section */
+.dry-run-section {
+  margin-bottom: 14px;
+  background: #fef3f2;
+  border-radius: 8px;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.dry-run-section label.dry-run {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  user-select: none;
+  margin-bottom: 6px;
+}
+
+.dry-run-section label.dry-run input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  margin: 0;
+  accent-color: #dc2626;
+}
+
+.dry-run-section label.dry-run span {
+  color: #991b1b;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.dry-run-explanation {
+  font-size: 11px;
+  color: #7c2d12;
+  line-height: 1.5;
+  padding-left: 25px;
+  opacity: 0.9;
+}
+
+/* Settings Section */
+.settings-section {
+  margin-bottom: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.setting-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setting-item label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4a5568;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.setting-item input {
+  padding: 8px 10px;
+  border: 1.5px solid #cbd5e0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  background: white;
+  color: #2d3748;
+  transition: all 0.2s ease;
+}
+
+.setting-item input:hover {
+  border-color: #a0aec0;
+}
+
+.setting-item input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+}
+
+/* Job Selection */
+.job-section {
+  margin-bottom: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.job-section label {
+  font-weight: 600;
+  color: #4a5568;
+  white-space: nowrap;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.3px;
+}
+
+.job-section select {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1.5px solid #cbd5e0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  background: white;
+  color: #2d3748;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.job-section select:hover {
+  border-color: #a0aec0;
+}
+
+.job-section select:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+}
+
+/* Buttons */
+.button-group {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.btn {
+  flex: 1;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-success {
+  background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+  color: white;
+}
+
+.btn-success:hover:not(:disabled) {
+  background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
+  color: white;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+}
+
+/* Status Message */
+.status-message {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 14px;
+  animation: slideIn 0.3s ease;
+  border-left: 4px solid;
+  line-height: 1.5;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.status-message.success {
+  background: #f0fdf4;
+  color: #166534;
+  border-left-color: #22c55e;
+}
+
+.status-message.error {
+  background: #fef2f2;
+  color: #991b1b;
+  border-left-color: #ef4444;
+}
+
+.status-message.warning {
+  background: #fffbeb;
+  color: #92400e;
+  border-left-color: #f59e0b;
+}
+
+.status-message.info {
+  background: #eff6ff;
+  color: #1e40af;
+  border-left-color: #3b82f6;
+}
+
+/* Progress Section (improved contrast & readability) */
+.progress-section {
+  margin-top: 14px;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.progress-bar-container {
+  width: 100%;
+  height: 10px; /* slightly taller bar for visibility */
+  background: #e6eefc; /* lighter, high-contrast track */
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    #4f46e5 0%,
+    #7c3aed 100%
+  ); /* stronger purple */
+  border-radius: 6px;
+  transition: width 0.3s ease;
+  width: 0%;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.18);
+}
+
+#progressCounter {
+  font-size: 14px; /* larger */
+  font-weight: 800; /* bolder */
+  color: #0f1724; /* very dark for max contrast */
+  text-align: center;
+  margin-bottom: 8px;
+  letter-spacing: 0.3px;
+}
+
+#progressText {
+  font-size: 15px; /* larger for readability */
+  font-weight: 700;
+  color: #0b1220; /* very dark */
+  text-align: center;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+#currentStatus {
+  font-size: 13px;
+  color: #fff; /* white text for strong contrast */
+  text-align: center;
+  padding: 8px 10px;
+  background: linear-gradient(
+    135deg,
+    #4f46e5 0%,
+    #6d28d9 100%
+  ); /* prominent background */
+  border-radius: 8px;
+  border: none;
+  line-height: 1.4;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.16);
+}
+
+/* small accessibility tweak: ensure focus outlines are visible when keyboard-navigating */
+.progress-section :focus {
+  outline: 3px solid rgba(79, 70, 229, 0.18);
+  outline-offset: 2px;
+}
+
+/* Utility */
+.hidden {
+  display: none !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 4px;
+  transition: background 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
+}
+
+/* Post Content Editor Section */
+.post-editor-section {
+  margin-bottom: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+}
+
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.editor-header label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4a5568;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.editor-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-icon {
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid #cbd5e0;
+  background: white;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #4a5568;
+  transition: all 0.2s ease;
+  padding: 0;
+}
+
+.btn-icon:hover {
+  background: #667eea;
+  color: white;
+  border-color: #667eea;
+  transform: scale(1.05);
+}
+
+.btn-icon:active {
+  transform: scale(0.95);
+}
+
+.editor-body {
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.editor-body.collapsed {
+  max-height: 0;
+  opacity: 0;
+  margin: 0;
+  padding: 0;
+}
+
+#postContentTextarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #cbd5e0;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
+  line-height: 1.6;
+  color: #2d3748;
+  background: white;
+  resize: vertical;
+  min-height: 200px;
+  max-height: 400px;
+  transition: all 0.2s ease;
+}
+
+#postContentTextarea:hover {
+  border-color: #a0aec0;
+}
+
+#postContentTextarea:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+}
+
+#postContentTextarea::placeholder {
+  color: #a0aec0;
+  font-style: italic;
+}
+
+.editor-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.char-counter {
+  font-size: 11px;
+  color: #718096;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.save-indicator {
+  font-size: 11px;
+  color: #48bb78;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.save-indicator.hidden {
+  display: none;
+}
+
+/* Textarea scrollbar */
+#postContentTextarea::-webkit-scrollbar {
+  width: 8px;
+}
+
+#postContentTextarea::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+#postContentTextarea::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 4px;
+}
+
+#postContentTextarea::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
+}
+
+/* Responsive adjustments */
+@media (max-width: 400px) {
+  #postContentTextarea {
+    font-size: 11px;
+    min-height: 150px;
+  }
+}
+
+
+
+================================================================================
+END OF MERGED FILES
+Total Files Merged: 7
+Generated: 11/13/2025, 8:26:13 AM
+================================================================================

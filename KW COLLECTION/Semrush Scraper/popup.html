@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>SEMrush Scraper</title>
+    <link rel="stylesheet" href="popup.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+
+  <body>
+    <div class="container">
+      <!-- Compact Header -->
+      <header class="header">
+        <div class="brand">
+          <div class="logo-icon">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 12z"
+              ></path>
+              <path d="M21 3v9h-9"></path>
+            </svg>
+          </div>
+          <h1>SEMrush Scraper</h1>
+        </div>
+      </header>
+
+      <!-- Status Card -->
+      <div class="card status-card">
+        <!-- Semrush Stats -->
+        <div class="scraper-section">
+          <div class="scraper-header">Semrush</div>
+          <div class="stats-row">
+            <div class="stat-item">
+              <span class="stat-label">Input</span>
+              <strong class="stat-value" id="semrushInputCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-label">Done</span>
+              <strong class="stat-value" id="semrushDoneCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item success">
+              <span class="stat-label">Stored</span>
+              <strong class="stat-value" id="semrushStoredCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item error">
+              <span class="stat-label">Errors</span>
+              <strong class="stat-value" id="semrushErrorCount">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Google Stats -->
+        <div class="scraper-section">
+          <div class="scraper-header">Google</div>
+          <div class="stats-row">
+            <div class="stat-item">
+              <span class="stat-label">Input</span>
+              <strong class="stat-value" id="googleInputCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-label">Done</span>
+              <strong class="stat-value" id="googleDoneCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item success">
+              <span class="stat-label">Stored</span>
+              <strong class="stat-value" id="googleStoredCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item error">
+              <span class="stat-label">Errors</span>
+              <strong class="stat-value" id="googleErrorCount">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="progress-section">
+          <div class="progress-bar">
+            <div id="progressBar"></div>
+          </div>
+          <span class="status-text" id="status">Idle</span>
+        </div>
+      </div>
+
+      <!-- Controls Card -->
+      <div class="card controls-card">
+        <!-- CSV Load Row -->
+        <div class="control-row">
+          <input type="file" id="csvFileInput" accept=".csv" hidden />
+          <button id="loadCSVBtn" class="btn btn-outline" title="Load CSV">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            Load CSV
+          </button>
+        </div>
+
+        <!-- Row Range Inputs -->
+        <div class="control-row">
+          <div class="row-input-group">
+            <label>Start</label>
+            <input
+              type="number"
+              id="startRowInput"
+              min="2"
+              value="2"
+              class="compact-input"
+            />
+          </div>
+          <div class="row-input-group">
+            <label>End</label>
+            <input
+              type="number"
+              id="endRowInput"
+              min="2"
+              class="compact-input"
+              placeholder="All"
+            />
+          </div>
+        </div>
+
+        <!-- Organic Research: Exact Country -->
+        <div class="control-row">
+          <label class="checkbox-row" title="Only for Semrush Organic Research scraping">
+            <input type="checkbox" id="exactCountryEnabled" />
+            <span>Exact Country (Organic Research)</span>
+          </label>
+        </div>
+        <div class="control-row" id="exactCountryControls" style="display: none">
+          <div class="row-input-group" style="flex: 1">
+            <label>Country</label>
+            <select id="exactCountrySelect" class="compact-input"></select>
+          </div>
+          <button
+            id="refreshCountryListBtn"
+            class="btn btn-outline btn-xs"
+            title="Load country list from Semrush"
+          >
+            Refresh
+          </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="actions-row">
+          <button class="btn btn-primary" id="startBtn">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            Semrush
+          </button>
+          <button
+            class="btn btn-secondary"
+            id="fetchGoogleBtn"
+            title="Fetch from Google"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            Google
+          </button>
+          <button
+            class="btn btn-accent"
+            id="fetchAndStartBtn"
+            title="Fetch & Start"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+            </svg>
+            Both
+          </button>
+          <button class="btn btn-danger" id="stopBtn">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            </svg>
+            Stop
+          </button>
+        </div>
+
+        <!-- Secondary Actions -->
+        <div class="card-footer">
+          <button class="btn btn-xs btn-ghost" id="downloadBtn">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Download
+          </button>
+          <div class="divider-dot"></div>
+          <button class="btn btn-xs btn-ghost" id="clearScrapedBtn">
+            Clear Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Table Section -->
+      <div class="table-container">
+        <div class="table-header-row" id="statusTableHeader">
+          <span id="liveStatusHeader">Live Status</span>
+          <button
+            class="btn-toggle"
+            id="toggleStatusBtn"
+            title="Toggle Status Table"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="chevron-icon"
+            >
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
+        <div class="table-scroll" id="statusTableScroll" style="display: none">
+          <table>
+            <thead>
+              <tr>
+                <th width="60">Status</th>
+                <th>URL</th>
+                <th width="60" class="text-center">Cntry</th>
+              </tr>
+            </thead>
+            <tbody id="extractionStatusTableBody">
+              <tr>
+                <td colspan="3" class="empty-state">Ready to start...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

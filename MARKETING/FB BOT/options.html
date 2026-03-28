@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>FB Group Poster - Settings</title>
+    <link rel="stylesheet" href="options.css" />
+    <script src="xlsx.full.min.js"></script>
+  </head>
+  <body>
+    <div class="options-container">
+      <!-- Hero Section with Big Start Button -->
+      <div class="hero-section">
+        <div class="hero-left">
+          <h1 class="hero-title">FB Group Poster</h1>
+          <p class="hero-subtitle">Automate your Facebook group posting workflow</p>
+        </div>
+        <div class="hero-right">
+          <button id="startBtn" class="hero-btn" disabled>
+            <span class="btn-icon">&#9654;</span>
+            <span>Start Processing</span>
+          </button>
+          <button id="stopBtn" class="hero-btn hero-btn-stop hidden">
+            <span class="btn-icon">&#9632;</span>
+            <span>Stop Processing</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Status Message -->
+      <div id="statusMessage" class="status-message hidden"></div>
+
+      <!-- Progress Section -->
+      <div id="progressInfo" class="progress-card hidden">
+        <div class="progress-header">
+          <span class="card-icon">&#128202;</span>
+          <span>Progress</span>
+          <span id="progressCounter">0 / 0</span>
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div id="progressText"></div>
+        <div id="currentStatus"></div>
+      </div>
+
+      <!-- Main Content - Horizontal Layout -->
+      <div class="main-grid">
+        <!-- Left Column: File & Mode -->
+        <div class="column column-left">
+          <!-- File Upload -->
+          <div class="section-box">
+            <div class="section-title">
+              <span class="card-icon">&#128193;</span>
+              Excel File
+            </div>
+            <label for="fileInput" class="file-label">
+              <span class="upload-icon">&#128194;</span>
+              <span class="upload-text">Select Excel File</span>
+              <input type="file" id="fileInput" accept=".xlsx,.xls" />
+            </label>
+            <div id="fileInfo" class="file-info hidden"></div>
+          </div>
+
+          <!-- Group Actions -->
+          <div class="section-box">
+            <div class="section-title">
+              <span class="card-icon">&#128101;</span>
+              Group Actions
+            </div>
+            <div class="action-options">
+              <label class="action-item">
+                <input type="checkbox" id="enablePostCheckbox" checked />
+                <span>Post</span>
+              </label>
+              <label class="action-item">
+                <input type="checkbox" id="enableLikeCheckbox" checked />
+                <span>Like</span>
+              </label>
+              <label class="action-item">
+                <input type="checkbox" id="enableCommentCheckbox" />
+                <span>Comment</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Newsfeed Actions -->
+          <div class="section-box">
+            <div class="section-title">
+              <span class="card-icon">&#128240;</span>
+              Newsfeed Actions
+            </div>
+            <div class="action-options">
+              <label class="action-item">
+                <input type="checkbox" id="enableNewsfeedLikeCheckbox" checked />
+                <span>Like</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Shared Settings -->
+          <div class="section-box shared-box">
+            <div class="section-title">
+              <span class="card-icon">&#128279;</span>
+              Options
+            </div>
+            <div class="shared-options">
+              <label class="shared-option">
+                <input type="checkbox" id="randomizeSequenceCheckbox" checked />
+                <span>Randomize</span>
+              </label>
+              <label class="shared-option dry-run">
+                <input type="checkbox" id="dryRunCheckbox" />
+                <span>Dry Run</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: All Settings -->
+        <div class="column column-right">
+          <!-- Batch & Row Settings -->
+          <div class="section-box">
+            <div class="section-title">
+              <span class="card-icon">&#128202;</span>
+              Batch Settings
+            </div>
+            <div class="settings-row">
+              <div class="setting-item">
+                <label for="batchSizeInput">Batch Size</label>
+                <input type="number" id="batchSizeInput" min="1" max="20" value="5" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Row Range -->
+          <div class="section-box" id="rowRangeSection">
+            <div class="section-title">
+              <span class="card-icon">&#128203;</span>
+              Row Range
+            </div>
+            <div class="settings-row">
+              <div class="setting-item">
+                <label for="startRowInput">Start Row</label>
+                <input type="number" id="startRowInput" min="2" placeholder="2" />
+              </div>
+              <div class="setting-item">
+                <label for="endRowInput">End Row</label>
+                <input type="number" id="endRowInput" min="2" placeholder="All" />
+              </div>
+            </div>
+            <div id="rowRangeInfo" class="row-range-info hidden"></div>
+          </div>
+
+          <!-- Liking Settings -->
+          <div class="section-box" id="likingSettingsSection">
+            <div class="section-title" id="likingSettingsTitle">
+              <span class="card-icon">&#128077;</span>
+              Liking Settings
+            </div>
+            <div class="settings-row" id="likingSettings">
+              <div class="setting-item">
+                <label for="minLikesInput">Min Likes</label>
+                <input type="number" id="minLikesInput" min="0" max="50" value="3" />
+              </div>
+              <div class="setting-item">
+                <label for="maxLikesInput">Max Likes</label>
+                <input type="number" id="maxLikesInput" min="0" max="50" value="7" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Comment Settings -->
+          <div class="section-box" id="commentingSettingsSection">
+            <div class="section-title">
+              <span class="card-icon">&#128172;</span>
+              Comment Settings
+            </div>
+            <div class="settings-row" id="commentingSettings">
+              <div class="setting-item">
+                <label for="minCommentsInput">Min Comments</label>
+                <input type="number" id="minCommentsInput" min="0" max="20" value="2" />
+              </div>
+              <div class="setting-item">
+                <label for="maxCommentsInput">Max Comments</label>
+                <input type="number" id="maxCommentsInput" min="0" max="20" value="5" />
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <script src="dist/options.js" type="module"></script>
+  </body>
+</html>

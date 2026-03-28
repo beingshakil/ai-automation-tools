@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Index Request Automation",
+  "version": "1.0.0",
+  "description": "Automate the process of requesting indexing for URLs via Google Search Console",
+
+  "permissions": ["storage", "activeTab", "scripting"],
+
+  "host_permissions": ["https://search.google.com/*"],
+
+  "background": {
+    "service_worker": "background.js"
+  },
+
+  "content_scripts": [
+    {
+      "matches": [
+        "https://search.google.com/search-console/*",
+        "https://search.google.com/u/*/search-console/*"
+      ],
+      "js": ["lib/sizzle.min.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Search Console Automation"
+  },
+
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "96": "icons/96.png",
+    "128": "icons/128.png"
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": ["urls.csv"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

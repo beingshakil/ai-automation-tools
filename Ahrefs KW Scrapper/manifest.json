@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Ahrefs Keyword Scraper",
+  "version": "1.0",
+  "description": "Quick access to Ahrefs Keywords Explorer with CSV processing",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["https://hrefs.digitavision.com/*"],
+  "web_accessible_resources": [
+    {
+      "resources": ["input.csv"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Open Ahrefs Keywords Explorer"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://hrefs.digitavision.com/*"],
+      "js": ["xlsx.full.min.js", "content.js"]
+    }
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

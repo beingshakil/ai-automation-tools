@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "FAQ Data Extractor",
+  "version": "1.0",
+  "description": "Extract FAQ data from Google search results",
+  "permissions": ["activeTab", "scripting", "downloads", "storage"],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Random FB Group Poster (v2.2.0 - Mon Dec 16, 2025)",
+  "version": "2.2.0",
+  "description": "Randomly assign and post content to Facebook groups with batch processing",
+  "permissions": ["tabs", "scripting", "activeTab", "storage"],
+  "host_permissions": ["*://*.facebook.com/"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_title": "Random FB Group Poster"
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.facebook.com/*"],
+      "js": ["dist/content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["xlsx.full.min.js", "lib/*", "media/*", "tasks.xlsx"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

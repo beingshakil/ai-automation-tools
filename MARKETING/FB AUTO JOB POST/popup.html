@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Facebook Post Status Checker</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="xlsx.full.min.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🚀 FB Auto Job Poster</h1>
+        <button id="clearAllBtn" class="btn-clear" title="Clear all data and reset">
+          🗑️ Clear All
+        </button>
+      </div>
+
+      <!-- Processing Options -->
+      <div class="options-section">
+        <div class="option-group">
+          <label>
+            <input type="checkbox" id="deletePendingCheckbox" checked />
+            <span>Delete Pending</span>
+          </label>
+          <label>
+            <input type="checkbox" id="joinGroupCheckbox" />
+            <span>Join Groups</span>
+          </label>
+          <label>
+            <input type="checkbox" id="createPostCheckbox" />
+            <span>Create Posts</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Dry Run Option -->
+      <div class="dry-run-section">
+        <label class="dry-run">
+          <input type="checkbox" id="dryRunCheckbox" />
+          <span>Dry Run</span>
+          <span class="dry-run-explanation"> No posts will be created </span>
+        </label>
+      </div>
+
+      <!-- Batch Settings -->
+      <div id="batchSettings" class="settings-section">
+        <div class="setting-item">
+          <label for="batchSizeInput">Batch Size</label>
+          <input type="number" id="batchSizeInput" min="1" max="20" value="5" />
+        </div>
+        <div class="setting-item">
+          <label for="cooldownInput">Cooldown (min)</label>
+          <input
+            type="number"
+            id="cooldownInput"
+            min="1"
+            max="180"
+            value="60"
+          />
+        </div>
+      </div>
+
+      <!-- Range Settings -->
+      <div class="settings-section range-section">
+        <div class="section-label">📊 Range Settings</div>
+        <div class="range-group">
+          <div class="range-label">Delete Task (URL Column)</div>
+          <div class="range-inputs">
+            <div class="setting-item">
+              <label for="deleteFromInput">From Row</label>
+              <input type="number" id="deleteFromInput" min="2" value="2" />
+            </div>
+            <div class="setting-item">
+              <label for="deleteToInput">To Row</label>
+              <input type="number" id="deleteToInput" min="2" value="999999" />
+            </div>
+          </div>
+        </div>
+        <div class="range-group">
+          <div class="range-label">URL Posting (Group Link Column)</div>
+          <div class="range-inputs">
+            <div class="setting-item">
+              <label for="urlPostFromInput">From Row</label>
+              <input type="number" id="urlPostFromInput" min="2" value="2" />
+            </div>
+            <div class="setting-item">
+              <label for="urlPostToInput">To Row</label>
+              <input type="number" id="urlPostToInput" min="2" value="999999" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Job Post Selection -->
+      <div id="jobPostSelection" class="hidden job-section">
+        <label for="jobPostSelect">Job Post:</label>
+        <select id="jobPostSelect">
+          <option value="python">Python Dev (Intern)</option>
+          <option value="internFlutter">Flutter Dev (Intern)</option>
+          <option value="juniorFlutter">Flutter Dev (Junior)</option>
+          <option value="juniorUiux">Junior UI/UX Designer</option>
+        </select>
+      </div>
+
+      <!-- NEW: Post Content Editor -->
+      <div id="postContentEditor" class="hidden post-editor-section">
+        <div class="editor-header">
+          <label for="postContentTextarea">Post Content</label>
+          <div class="editor-actions">
+            <button
+              id="resetContentBtn"
+              class="btn-icon"
+              title="Reset to default"
+            >
+              <span>↺</span>
+            </button>
+            <button
+              id="toggleEditorBtn"
+              class="btn-icon"
+              title="Collapse/Expand"
+            >
+              <span id="toggleIcon">▼</span>
+            </button>
+          </div>
+        </div>
+        <div id="editorBody" class="editor-body">
+          <textarea
+            id="postContentTextarea"
+            placeholder="Select a job post type to edit content..."
+            rows="8"
+          ></textarea>
+          <div class="editor-footer">
+            <span id="charCounter" class="char-counter">0 characters</span>
+            <span id="saveIndicator" class="save-indicator hidden"
+              >✓ Saved</span
+            >
+          </div>
+        </div>
+      </div>
+
+      <!-- Control Buttons -->
+      <div class="button-group">
+        <button id="startBtn" class="btn btn-success">
+          <span class="btn-text">⚡ Start</span>
+        </button>
+        <button id="stopBtn" class="btn btn-danger hidden">
+          <span class="btn-text">⛔ Stop</span>
+        </button>
+      </div>
+
+      <!-- Status messages -->
+      <div id="statusMessage" class="status-message hidden"></div>
+
+      <!-- Statistics Panel -->
+      <div id="statisticsPanel" class="hidden statistics-panel">
+        <div class="stats-header">📈 Statistics</div>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-icon">✅</span>
+            <div class="stat-info">
+              <div class="stat-value" id="statSuccess">0</div>
+              <div class="stat-label">Success</div>
+            </div>
+          </div>
+          <div class="stat-item">
+            <span class="stat-icon">❌</span>
+            <div class="stat-info">
+              <div class="stat-value" id="statFailed">0</div>
+              <div class="stat-label">Failed</div>
+            </div>
+          </div>
+          <div class="stat-item">
+            <span class="stat-icon">⏭️</span>
+            <div class="stat-info">
+              <div class="stat-value" id="statSkipped">0</div>
+              <div class="stat-label">Skipped</div>
+            </div>
+          </div>
+          <div class="stat-item">
+            <span class="stat-icon">🗑️</span>
+            <div class="stat-info">
+              <div class="stat-value" id="statDeleted">0</div>
+              <div class="stat-label">Deleted</div>
+            </div>
+          </div>
+          <div class="stat-item">
+            <span class="stat-icon">⏱️</span>
+            <div class="stat-info">
+              <div class="stat-value" id="statElapsed">00:00:00</div>
+              <div class="stat-label">Elapsed</div>
+            </div>
+          </div>
+          <div class="stat-item">
+            <span class="stat-icon">⏳</span>
+            <div class="stat-info">
+              <div class="stat-value" id="statETA">--:--:--</div>
+              <div class="stat-label">ETA</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Info -->
+      <div id="progressInfo" class="hidden progress-section">
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div id="progressCounter">0 / 0</div>
+        <div id="progressText"></div>
+        <div id="currentStatus"></div>
+      </div>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

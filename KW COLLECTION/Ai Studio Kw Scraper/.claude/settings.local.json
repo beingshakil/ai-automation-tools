@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node:*)",
+      "Bash(find:*)",
+      "Bash(file d:0. KHALIDIRD REPOSIRD-ExtensionsKW COLLECTIONAi Studio Kw Scraper/*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

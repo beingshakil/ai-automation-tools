@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="../assets/choices.min.css">
+    <link rel="stylesheet" href="popup.css">
+</head>
+
+<body>
+    <div class="container">
+        <h1>Gemini KW Scraper <span id="versionDisplay"></span></h1>
+
+        <!-- Tab Navigation -->
+        <div class="tab-nav">
+            <button class="tab-btn active" data-tab="processing">Processing</button>
+            <button class="tab-btn" data-tab="config">Config</button>
+        </div>
+
+        <!-- Processing Tab -->
+        <div id="tab-processing" class="tab-content active">
+            <!-- Status & Progress -->
+            <div class="card status-section">
+                <div class="status" id="status">Ready To Start</div>
+                <div class="progress-container">
+                    <div class="progress">
+                        <div class="progress-bar" id="progressBar"></div>
+                    </div>
+                    <div class="stats">
+                        <span id="progress">0/0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cooldown Countdown (hidden by default) -->
+            <div id="cooldownSection" class="card cooldown-section" style="display: none;">
+                <div class="cooldown-header">
+                    <span class="cooldown-icon">&#9203;</span>
+                    <span class="cooldown-title">Rate Limit Cooldown</span>
+                </div>
+                <div class="cooldown-timer" id="cooldownTimer">--:--:--</div>
+                <div class="cooldown-info" id="cooldownInfo">Resuming automatically...</div>
+            </div>
+
+            <!-- Stats Card -->
+            <div class="stats-card">
+                <div class="stats-main-row">
+                    <div class="stat-item">
+                        <div class="stat-icon stat-icon-process">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2v4" />
+                                <path d="m16.2 7.8 2.9-2.9" />
+                                <path d="M18 12h4" />
+                                <path d="m16.2 16.2 2.9 2.9" />
+                                <path d="M12 18v4" />
+                                <path d="m4.9 19.1 2.9-2.9" />
+                                <path d="M2 12h4" />
+                                <path d="m4.9 4.9 2.9 2.9" />
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <span class="stat-label">PROCESSED</span>
+                            <span class="stat-value" id="statRowsProcessed">0/0</span>
+                        </div>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <div class="stat-icon stat-icon-stored">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <ellipse cx="12" cy="5" rx="9" ry="3" />
+                                <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+                                <path d="M3 12a9 3 0 0 0 18 0" />
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <span class="stat-label">COLLECTED</span>
+                            <span class="stat-value" id="statRowsStored">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="stats-sub-row">
+                    <div class="sub-stat-item">
+                        <div class="sub-stat-icon sub-stat-icon-prompts">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                                <line x1="8" y1="9" x2="16" y2="9" />
+                                <line x1="8" y1="13" x2="13" y2="13" />
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <span class="stat-label">PROMPTS SENT</span>
+                            <span class="stat-value" id="statPromptsSent">0</span>
+                        </div>
+                    </div>
+                    <div class="sub-stat-divider"></div>
+                    <div class="sub-stat-item">
+                        <div class="sub-stat-icon sub-stat-icon-folders">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                                <path d="m9 14 2 2 4-4" />
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <span class="stat-label">FLDR DONE</span>
+                            <span class="stat-value" id="statFoldersCompleted">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Folder Progress (PDF mode only) -->
+            <div id="folderProgressSection" class="folder-progress-section" style="display:none;">
+                <button class="folder-progress-header" id="folderProgressToggle" type="button">
+                    <span class="folder-progress-title">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                        </svg>
+                        <span id="folderProgressLabel">Folder Progress</span>
+                    </span>
+                    <span class="folder-progress-toggle-icon" id="folderProgressIcon">&#9662;</span>
+                </button>
+                <div id="folderProgressList" class="folder-progress-list" style="display:none;"></div>
+            </div>
+
+            <!-- Auto Refresh Countdown -->
+            <div id="refreshCountdown" style="display:none;">
+                <div class="refresh-countdown-display">
+                    Next refresh: <span id="countdownTimer">--:--</span>
+                </div>
+            </div>
+
+            <!-- Data Source -->
+            <div class="card">
+                <div class="section-title" style="margin-bottom: 8px;">Data Source</div>
+                <div class="file-input-wrapper">
+                    <label class="file-input-label" id="fileInputLabel" for="excelFileInput">
+                        <span class="file-input-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" fill="#22c55e"
+                                    opacity="0.2" />
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"
+                                    stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                <polyline points="14 2 14 8 20 8" stroke="#22c55e" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                                <rect x="7" y="11" width="10" height="8" rx="1" fill="#22c55e" opacity="0.3" />
+                                <line x1="7" y1="14" x2="17" y2="14" stroke="#22c55e" stroke-width="1.5" />
+                                <line x1="7" y1="17" x2="17" y2="17" stroke="#22c55e" stroke-width="1.5" />
+                                <line x1="10" y1="11" x2="10" y2="19" stroke="#22c55e" stroke-width="1.5" />
+                                <line x1="14" y1="11" x2="14" y2="19" stroke="#22c55e" stroke-width="1.5" />
+                            </svg>
+                        </span>
+                        <span class="file-input-text">
+                            <span class="file-input-title" id="fileInputTitle">Loading...</span>
+                            <span class="file-input-row-count" id="fileInputHint">Auto-loads default or click to
+                                import</span>
+                        </span>
+                        <button type="button" class="file-clear-btn" id="fileClearBtn" title="Clear file">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                        </button>
+                    </label>
+                    <input type="file" id="excelFileInput" accept=".xlsx,.xls" />
+                    <span id="fileStatus"></span>
+                </div>
+            </div>
+
+            <!-- Storage Info -->
+            <div class="storage-info">
+                <div class="storage-actions">
+                    <button id="clearBtn" class="action-btn action-btn-secondary">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="m19 6-.867 12.142A2 2 0 0 1 16.138 20H7.862a2 2 0 0 1-1.995-1.858L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                            <path d="m15 6-.727-2.18a1 1 0 0 0-.95-.82h-2.646a1 1 0 0 0-.949.82L9 6" />
+                        </svg>
+                        Clear Data
+                    </button>
+                    <button id="resetBtn" class="action-btn action-btn-danger">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                            <path d="m3 6 2 14c0 1 1 2 2 2h10c1 0 2-1 2-2l2-14" />
+                            <line x1="10" y1="11" x2="10" y2="17" />
+                            <line x1="14" y1="11" x2="14" y2="17" />
+                        </svg>
+                        Reset All
+                    </button>
+                </div>
+            </div>
+
+            <!-- Download Format (PDF mode only) -->
+            <div id="downloadFormatSection" class="download-format-section" style="display:none;">
+                <label class="download-format-label">Download as:</label>
+                <div class="tab-nav download-format-toggle">
+                    <button type="button" class="tab-btn active" id="downloadFormatZip" data-format="zip">ZIP</button>
+                    <button type="button" class="tab-btn" id="downloadFormatFiles" data-format="files">Files</button>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="button-group-3">
+                <button id="runBtn" class="control-btn control-btn-run">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                        <polygon points="5 3 19 12 5 21 5 3" />
+                    </svg>
+                    <span>Run</span>
+                </button>
+                <button id="stopBtn" class="control-btn control-btn-stop" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                        <rect x="4" y="4" width="16" height="16" rx="2" />
+                    </svg>
+                    <span>Stop</span>
+                </button>
+                <button id="downloadBtn" class="control-btn control-btn-data">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>Data</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Config Tab -->
+        <div id="tab-config" class="tab-content">
+            <!-- Processing Settings Card -->
+            <div class="config-card">
+                <button class="config-card-header" data-collapsed="true">
+                    <span class="header-content">
+                        <svg class="header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 20v-6M6 20V10M18 20V4" />
+                        </svg>
+                        <span>Processing</span>
+                    </span>
+                    <span class="card-toggle-icon">▼</span>
+                </button>
+                <div class="config-card-body collapsed">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="startRowInput">Start Row</label>
+                            <input type="number" id="startRowInput" min="1" value="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="endRowInput">End Row</label>
+                            <input type="number" id="endRowInput" min="1" placeholder="All">
+                        </div>
+                        <div class="form-group">
+                            <label for="numberOfTabs">Tabs</label>
+                            <input type="number" id="numberOfTabs" min="1" max="10" value="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="repetitionCount">Repetition</label>
+                            <input type="number" id="repetitionCount" min="1" max="10" value="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="keywordBatchSize">Keywords</label>
+                            <input type="number" id="keywordBatchSize" min="1" max="10000" value="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="promptsPerChat">Prompts/Chat</label>
+                            <input type="number" id="promptsPerChat" min="1" max="100" value="1">
+                        </div>
+                    </div>
+                    <label class="checkbox-label" style="margin-top: 8px;">
+                        <input type="checkbox" id="duplicateKeywordsAcrossTabs">
+                        Process same keywords in all tabs (for redundancy)
+                    </label>
+                    <div class="hint">Parallel tabs (1-10) • Repetitions per keyword • Keywords per batch<br>
+                        <span style="font-size: 10px;">&#9989; All tabs process same keywords • &#9744; Tabs split
+                            keywords</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Prompt Card -->
+            <div class="config-card">
+                <button class="config-card-header" data-collapsed="true">
+                    <span class="header-content">
+                        <svg class="header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="16" y1="13" x2="8" y2="13" />
+                            <line x1="16" y1="17" x2="8" y2="17" />
+                            <polyline points="10 9 9 9 8 9" />
+                        </svg>
+                        <span>System Prompt</span>
+                    </span>
+                    <span class="card-toggle-icon">▼</span>
+                </button>
+                <div id="systemPromptCardBody" class="config-card-body collapsed">
+                    <!-- Custom Prompt from File Section -->
+                    <div class="prompt-section" id="customPromptSection" style="display: none;">
+                        <div class="prompt-section-header">
+                            <span class="prompt-section-title">Custom Prompt</span>
+                            <span class="prompt-section-badge">From file</span>
+                        </div>
+                        <div id="customPromptContainer" class="prompt-cards-container">
+                            <div class="prompt-card" data-prompt-id="custom_prompt">
+                                <label class="prompt-card-main">
+                                    <input type="radio" name="promptSelect" value="custom_prompt">
+                                    <div class="prompt-card-content">
+                                        <div class="prompt-card-title" id="customPromptTitle">Custom Prompt</div>
+                                        <div class="prompt-card-desc" id="customPromptDesc">Loaded from
+                                            system_prompt.txt</div>
+                                    </div>
+                                </label>
+                                <div class="prompt-card-actions">
+                                    <button class="prompt-action-icon" data-action="view" title="View prompt">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Built-in Prompts Section -->
+                    <div class="prompt-section" id="builtinPromptsSection">
+                        <button id="builtinPromptsToggle" class="prompt-section-header prompt-section-toggle"
+                            type="button" data-collapsed="true" aria-expanded="false"
+                            aria-controls="builtinPromptsContainer">
+                            <span class="prompt-section-title">Built-in Prompts</span>
+                            <span class="prompt-section-header-right">
+                                <span class="prompt-section-badge" id="builtinPromptCount">0 templates</span>
+                                <span class="prompt-section-toggle-icon">&#9662;</span>
+                            </span>
+                        </button>
+                        <div id="builtinPromptsContainer" class="prompt-cards-container is-collapsed">
+                            <!-- Dynamically populated from system_prompts.json -->
+                        </div>
+                    </div>
+
+                    <!-- User Created Prompts Section -->
+                    <div class="prompt-section" id="userPromptsSection">
+                        <button id="userPromptsToggle" class="prompt-section-header prompt-section-toggle" type="button"
+                            data-collapsed="false" aria-expanded="true" aria-controls="userPromptsBody">
+                            <span class="prompt-section-title">My Prompts</span>
+                            <span class="prompt-section-header-right">
+                                <span class="prompt-section-badge" id="userPromptCount">0 saved</span>
+                                <span class="prompt-section-toggle-icon">&#9662;</span>
+                            </span>
+                        </button>
+                        <div id="userPromptsBody" class="prompt-section-body">
+                            <button id="createNewPromptBtn" class="prompt-create-btn">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                Create New Prompt
+                            </button>
+
+                            <div id="userPromptsContainer" class="prompt-cards-container">
+                                <!-- User prompts will be dynamically added here -->
+                            </div>
+                            <!-- Empty state shown when no custom prompts -->
+                            <div id="userPromptsEmptyState" class="prompt-empty-state">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.5">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="12" y1="18" x2="12" y2="12" />
+                                    <line x1="9" y1="15" x2="15" y2="15" />
+                                </svg>
+                                <span>No custom prompts yet</span>
+                                <span class="prompt-empty-hint">Click "Create New Prompt" in this section to get
+                                    started</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Download All Button -->
+                    <button id="downloadAllPromptsBtn" class="prompt-download-all-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        Download All Prompts
+                    </button>
+
+                    <!-- Prompt Editor Modal -->
+                    <div id="promptEditorSection" class="prompt-editor-modal" style="display: none;">
+                        <div class="prompt-editor-header">
+                            <div class="prompt-editor-title-row">
+                                <span id="promptEditorTitle" class="prompt-editor-title"></span>
+                                <span id="promptReadOnlyBadge" class="badge-readonly"
+                                    style="display: none;">Built-in</span>
+                            </div>
+                            <button id="closePromptEditor" class="prompt-editor-close" title="Close">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Rename field for custom prompts -->
+                        <div id="promptRenameRow" class="prompt-rename-row" style="display: none;">
+                            <label>Prompt Name</label>
+                            <input type="text" id="promptNameInput" placeholder="Enter prompt name...">
+                        </div>
+
+                        <textarea id="promptTextarea" class="prompt-textarea" rows="12"
+                            placeholder="Enter your system prompt here..."></textarea>
+
+                        <div class="prompt-editor-footer">
+                            <div class="prompt-editor-actions-left">
+                                <button id="resetPromptBtn" class="prompt-icon-btn prompt-btn-secondary" title="Reset">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2">
+                                        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
+                                        <path d="M21 3v5h-5"></path>
+                                        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
+                                        <path d="M3 21v-5h5"></path>
+                                    </svg>
+                                </button>
+                                <button id="downloadCurrentPromptBtn" class="prompt-icon-btn prompt-btn-secondary" title="Download">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="prompt-editor-actions-right">
+                                <button id="deletePromptBtn" class="prompt-icon-btn prompt-btn-danger"
+                                    style="display: none;" title="Delete">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2">
+                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                        <path
+                                            d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+                                        </path>
+                                    </svg>
+                                </button>
+                                <button id="updatePromptBtn" class="prompt-icon-btn prompt-btn-primary"
+                                    style="display: none;" title="Save Changes">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2">
+                                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z">
+                                        </path>
+                                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                                        <polyline points="7 3 7 8 15 8"></polyline>
+                                    </svg>
+                                </button>
+                                <button id="saveAsNewPromptBtn" class="prompt-icon-btn prompt-btn-primary" title="Save as New">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2">
+                                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Configuration Card -->
+            <div class="config-card">
+                <button class="config-card-header" data-collapsed="true">
+                    <span class="header-content">
+                        <svg class="header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                            <path d="M2 17l10 5 10-5" />
+                            <path d="M2 12l10 5 10-5" />
+                        </svg>
+                        <span>AI Configuration</span>
+                    </span>
+                    <span class="card-toggle-icon">▼</span>
+                </button>
+                <div class="config-card-body collapsed">
+                    <!-- Gemini Mode Selection (Multi-select with dynamic priority) -->
+                    <div class="form-group">
+                        <label>Gemini Modes (select one or more)</label>
+                        <div class="mode-checkbox-group" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-secondary);">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                <input type="checkbox" id="geminiModeThinking" value="thinking" class="gemini-mode-checkbox">
+                                <span class="priority-badge" data-mode="thinking" style="display: none; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #6366f1; color: white; font-size: 11px; font-weight: 600;"></span>
+                                <span style="color: var(--text-primary);">Thinking with 3 Pro - Complex topics</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                <input type="checkbox" id="geminiModePro" value="pro" class="gemini-mode-checkbox">
+                                <span class="priority-badge" data-mode="pro" style="display: none; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #6366f1; color: white; font-size: 11px; font-weight: 600;"></span>
+                                <span style="color: var(--text-primary);">Pro - Advanced math and code</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                <input type="checkbox" id="geminiModeFast" value="fast" class="gemini-mode-checkbox">
+                                <span class="priority-badge" data-mode="fast" style="display: none; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #6366f1; color: white; font-size: 11px; font-weight: 600;"></span>
+                                <span style="color: var(--text-primary);">Fast - Answers quickly</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="hint">Check modes in order of priority. First checked = tried first.</div>
+                </div>
+            </div>
+
+            <!-- Format Validation Card -->
+            <div class="config-card">
+                <button class="config-card-header" data-collapsed="true">
+                    <span class="header-content">
+                        <svg class="header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 11l3 3L22 4" />
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                        </svg>
+                        <span>Format Validation</span>
+                    </span>
+                    <span class="card-toggle-icon">▼</span>
+                </button>
+                <div class="config-card-body collapsed">
+                    <div class="form-group">
+                        <label for="formatValidationSelect">Expected Response Format</label>
+                        <select id="formatValidationSelect"
+                            style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-primary);">
+                            <option value="table">Table (Markdown table)</option>
+                            <option value="paragraph">Paragraph (Text with structure)</option>
+                            <option value="all">All (Accept both formats)</option>
+                            <option value="json">JSON (Code block with JSON)</option>
+                            <option value="markdown_code">Markdown Code (XML-tagged text in code block)</option>
+                        </select>
+                    </div>
+                    <div class="hint">
+                        <strong>Table:</strong> Expects markdown table<br>
+                        <strong>Paragraph:</strong> Text with bullets, lists, headings<br>
+                        <strong>All:</strong> Accepts either format
+                    </div>
+                    <div class="hint" style="margin-top: 8px;">
+                        Retries 2x on mismatch, then skips keyword and starts new chat.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Multi PDF Scrapper Card -->
+            <div class="config-card">
+                <button class="config-card-header" data-collapsed="true">
+                    <span class="header-content">
+                        <svg class="header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <path d="M12 18v-6" />
+                            <path d="M9 15h6" />
+                        </svg>
+                        <span>Multi PDF Scrapper</span>
+                    </span>
+                    <span class="card-toggle-icon">&#9660;</span>
+                </button>
+                <div class="config-card-body collapsed">
+                    <!-- PDF Selection Mode Toggle -->
+                    <div class="form-group" style="margin-bottom: 8px;">
+                        <label>PDF Source</label>
+                        <div class="tab-nav" id="pdfSelectModeToggle" style="margin-top: 4px;">
+                            <button type="button" class="tab-btn active" data-mode="folder"
+                                id="pdfModeFolder">Folder</button>
+                            <button type="button" class="tab-btn" data-mode="files" id="pdfModeFiles">File(s)</button>
+                        </div>
+                    </div>
+
+                    <!-- PDF Folder/File Selector -->
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <div class="file-input-wrapper">
+                            <label class="file-input-label" id="pdfFileInputLabel" for="pdfFileInput">
+                                <span class="file-input-icon">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"
+                                            fill="#ef4444" opacity="0.2" />
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"
+                                            stroke="#ef4444" stroke-width="2" stroke-linecap="round"
+                                            stroke-linejoin="round" />
+                                        <polyline points="14 2 14 8 20 8" stroke="#ef4444" stroke-width="2"
+                                            stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                </span>
+                                <span class="file-input-text">
+                                    <span class="file-input-title" id="pdfFileInputTitle">Select PDF folders</span>
+                                    <span class="file-input-row-count" id="pdfFileInputHint">Click or drag &amp; drop a folder here</span>
+                                </span>
+                                <button type="button" class="file-clear-btn" id="pdfFileClearBtn" title="Clear PDFs">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <line x1="18" y1="6" x2="6" y2="18" />
+                                        <line x1="6" y1="6" x2="18" y2="18" />
+                                    </svg>
+                                </button>
+                            </label>
+                            <input type="file" id="pdfFileInput" webkitdirectory directory multiple />
+                        </div>
+                    </div>
+
+                    <!-- PDF List - Folder View (card-style folders with prompt dropdowns) -->
+                    <div id="pdfFolderList" class="pdf-folder-list" style="display:none; margin-bottom: 12px;"></div>
+                    <!-- PDF List - File View (all individual files) -->
+                    <div id="pdfFileList" class="pdf-file-list" style="display:none; margin-bottom: 12px;"></div>
+
+                    <!-- Wait Time After Paste -->
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <label for="pdfWaitTimeInput">Wait After Paste (seconds)</label>
+                        <input type="number" id="pdfWaitTimeInput" min="5" max="120" value="30">
+                        <div class="hint">Time to wait after pasting PDF before submitting (default 30s)</div>
+                    </div>
+
+                    <!-- Always Send System Prompt Checkbox -->
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="pdfAlwaysSendSystemPrompt" checked>
+                        Always send system prompt with PDF
+                    </label>
+                    <div class="hint" style="margin-bottom: 12px;">When checked, the selected system prompt is sent
+                        along with each PDF</div>
+
+                    <div class="hint" style="margin-bottom: 12px;">PDF results are stored during collection. Click the
+                        Data button to download them as <code>PDF_NAME [extracted].json</code>.</div>
+
+                    <!-- PDF Mode Toggle -->
+                    <div class="toggle-switch-container">
+                        <span class="toggle-switch-label">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                            </svg>
+                            PDF MODE
+                        </span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="pdfModeEnabled">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="hint">Enable to process PDFs instead of keyword Excel file. Run/Stop/Data buttons will
+                        use PDF mode.</div>
+                </div>
+            </div>
+
+            <!-- Options Card -->
+            <div class="config-card">
+                <button class="config-card-header" data-collapsed="true">
+                    <span class="header-content">
+                        <svg class="header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3" />
+                            <path
+                                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                        </svg>
+                        <span>Options</span>
+                    </span>
+                    <span class="card-toggle-icon">▼</span>
+                </button>
+                <div class="config-card-body collapsed">
+                    <!-- Auto Tab Refresh - Moved to Top with Seconds Input -->
+                    <div class="toggle-switch-container" id="autoRefreshContainer">
+                        <span class="toggle-switch-label">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 2v6h-6" />
+                                <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+                                <path d="M3 22v-6h6" />
+                                <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+                            </svg>
+                            TAB REFRESH
+                        </span>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <input type="number" id="refreshIntervalSeconds" min="10" max="3600" value="600"
+                                style="width: 75px; text-align: center;" disabled>
+                            <span style="font-size: 11px; color: var(--text-secondary);">sec</span>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="autoRefreshEnabled">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="autoCopyResponse">
+                        Auto-copy AI response
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="autoDownloadOnComplete">
+                        Auto-download on completion
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="retryInvalidFormat" checked>
+                        Retry until proper format (off = skip)
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="continuationModeEnabled">
+                        PDF Continuation Mode (auto-link sequential PDF chunks)
+                    </label>
+
+                    <!-- Minimum Character Limit -->
+                    <div class="toggle-switch-container" id="minCharLimitContainer">
+                        <span class="toggle-switch-label">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 7V4h16v3" />
+                                <path d="M9 20h6" />
+                                <path d="M12 4v16" />
+                            </svg>
+                            MIN CHARS
+                        </span>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <input type="number" id="minCharLimitInput" min="10" max="100000" value="100"
+                                style="width: 75px; text-align: center;" disabled>
+                            <span style="font-size: 11px; color: var(--text-secondary);">chars</span>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="minCharLimitEnabled">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../lib/jszip.min.js"></script>
+    <script src="../lib/xlsx.full.min.js"></script>
+    <script src="../assets/choices.min.js"></script>
+    <!-- Popup Modules -->
+    <script src="ui-helpers.js"></script>
+    <script src="tabs.js"></script>
+    <script src="config-cards.js"></script>
+    <script src="prompt-manager.js"></script>
+    <script src="file-upload.js"></script>
+    <script src="settings.js"></script>
+    <script src="pdf-scrapper.js"></script>
+    <script src="collection.js"></script>
+    <script src="auto-refresh.js"></script>
+    <!-- Main Popup Orchestrator -->
+    <script src="popup.js"></script>
+</body>
+
+</html>

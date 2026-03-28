@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini KW Scraper",
+  "version": "2.3.0",
+  "version_name": "v2.3.0 (2026-03-12)",
+  "description": "Automates keyword data collection from Gemini",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "unlimitedStorage",
+    "scripting",
+    "tabs",
+    "alarms",
+    "downloads",
+    "clipboardWrite",
+    "clipboardRead"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*"
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Gemini KW Scraper",
+    "default_icon": "assets/icon16.png"
+  },
+  "icons": {
+    "16": "assets/icon16.png",
+    "48": "assets/icon16.png",
+    "128": "assets/icon16.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "lib/xlsx.full.min.js",
+        "scripts/modules/state.js",
+        "scripts/modules/selectors.js",
+        "scripts/modules/gemini-ui.js",
+        "scripts/modules/response-parser.js",
+        "scripts/modules/data-manager.js",
+        "scripts/modules/floating-stats.js",
+        "scripts/content.js"
+      ],
+      "run_at": "document_end",
+      "all_frames": false
+    }
+  ],
+  "background": {
+    "service_worker": "scripts/background.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "data/input.xlsx",
+        "data/input.csv",
+        "data/system_prompt.txt",
+        "data/system_prompts.json"
+      ],
+      "matches": [
+        "https://gemini.google.com/*"
+      ]
+    }
+  ]
+}

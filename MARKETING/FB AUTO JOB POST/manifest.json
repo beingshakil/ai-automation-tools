@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Facebook Auto Job Post",
+  "version": "1.2.0",
+  "description": "Automatically check and update Facebook post statuses in your Excel file with column filtering",
+  "permissions": ["tabs", "scripting", "activeTab", "storage"],
+  "host_permissions": ["*://*.facebook.com/"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_title": "Facebook Auto Job Post"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.facebook.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["xlsx.full.min.js", "Fb Content URLS.xlsx", "JOB POST.png"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

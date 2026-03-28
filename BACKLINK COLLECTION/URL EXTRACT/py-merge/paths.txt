@@ -1,0 +1,5 @@
+C:\Users\hp\Downloads\Content Scrapper from Google\background.js
+C:\Users\hp\Downloads\Content Scrapper from Google\content.js
+C:\Users\hp\Downloads\Content Scrapper from Google\popup.html
+C:\Users\hp\Downloads\Content Scrapper from Google\popup.js
+C:\Users\hp\Downloads\Content Scrapper from Google\manifest.json

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Ahrefs Keyword Scraper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <h1>Ahrefs Keyword Scraper</h1>
+      <button id="configToggle" class="settings-icon" title="Settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 1v6m0 6v6M1 12h6m6 0h6"/>
+          <path d="m4.93 4.93 4.24 4.24m5.66 0 4.24-4.24M4.93 19.07l4.24-4.24m5.66 0 4.24 4.24"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Collapsible Settings -->
+    <div class="settings-panel collapsed" id="settingsPanel">
+      <div class="settings-panel-inner">
+        <div class="settings-title">Configuration</div>
+        <div class="settings-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Batch Size</label>
+              <input type="number" id="batchSize" min="1" max="100" value="5">
+            </div>
+
+            <div class="form-group">
+              <label>Auto-Download (rows)</label>
+              <input type="number" id="autoDownloadInterval" min="1" value="50">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Start Row</label>
+              <input type="number" id="startRow" min="0" value="0">
+            </div>
+
+            <div class="form-group">
+              <label>End Row</label>
+              <input type="number" id="endRow" min="0" placeholder="All">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Delay Min (seconds)</label>
+              <input type="number" id="delayMin" min="0" max="60" step="0.5" value="2">
+            </div>
+
+            <div class="form-group">
+              <label>Delay Max (seconds)</label>
+              <input type="number" id="delayMax" min="0" max="60" step="0.5" value="6">
+            </div>
+          </div>
+
+          <div class="form-row config-buttons-row">
+            <button id="resetConfigButton" class="btn-config btn-reset">Reset</button>
+            <button id="applyConfigButton" class="btn-config btn-apply">Apply</button>
+          </div>
+
+          <span class="save-indicator" id="configSaved">Settings Saved</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Stats Grid -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Country</div>
+        <div class="stat-value" id="currentCountry">-</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">Group</div>
+        <div class="stat-value" id="currentGroup">-</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">Time Elapsed</div>
+        <div class="stat-value" id="timeElapsed">0s</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">Progress</div>
+        <div class="stat-value" id="overallProgress">0%</div>
+      </div>
+    </div>
+
+    <!-- Credit Information -->
+    <div class="section credit-section">
+      <div class="section-title">Credit Usage</div>
+      <div class="credit-grid">
+        <div class="credit-item">
+          <div class="credit-label">Limit</div>
+          <div class="credit-value" id="creditLimit">--</div>
+        </div>
+        <div class="credit-item">
+          <div class="credit-label">Used</div>
+          <div class="credit-value" id="creditUsages">--</div>
+        </div>
+        <div class="credit-item">
+          <div class="credit-label">Remaining</div>
+          <div class="credit-value credit-remaining" id="creditRemaining">--</div>
+        </div>
+      </div>
+      <div class="credit-divider"></div>
+      <div class="credit-grid">
+        <div class="credit-item">
+          <div class="credit-label">Export Limit</div>
+          <div class="credit-value" id="exportLimit">--</div>
+        </div>
+        <div class="credit-item">
+          <div class="credit-label">Exported</div>
+          <div class="credit-value" id="exported">--</div>
+        </div>
+        <div class="credit-item">
+          <div class="credit-label">Remaining</div>
+          <div class="credit-value credit-remaining" id="remainingExport">--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="progress-wrapper">
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <!-- Data Summary -->
+    <div class="section">
+      <div class="section-title">Rows Scraped by Page</div>
+
+      <!-- Matching Terms Page -->
+      <div class="page-group">
+        <div class="page-label">Matching Terms Page:</div>
+        <div class="data-grid">
+          <div class="data-item">
+            <div class="data-label">Keywords</div>
+            <div class="data-count" id="rowsMatchingKeywords">0</div>
+          </div>
+          <div class="data-item">
+            <div class="data-label">Parent Topic</div>
+            <div class="data-count" id="rowsMatchingParent">0</div>
+          </div>
+          <div class="data-item">
+            <div class="data-label">Clusters</div>
+            <div class="data-count" id="rowsMatchingClusters">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Related Terms Page -->
+      <div class="page-group">
+        <div class="page-label">Related Terms Page:</div>
+        <div class="data-grid">
+          <div class="data-item">
+            <div class="data-label">Keywords</div>
+            <div class="data-count" id="rowsRelatedKeywords">0</div>
+          </div>
+          <div class="data-item">
+            <div class="data-label">Parent Topic</div>
+            <div class="data-count" id="rowsRelatedParent">0</div>
+          </div>
+          <div class="data-item">
+            <div class="data-label">Clusters</div>
+            <div class="data-count" id="rowsRelatedClusters">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Suggestions Page -->
+      <div class="page-group">
+        <div class="page-label">Suggestions Page:</div>
+        <div class="data-grid">
+          <div class="data-item">
+            <div class="data-label">Search Suggestions</div>
+            <div class="data-count" id="rowsSuggestions">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary Controls -->
+    <div class="controls">
+      <button id="startButton" class="btn btn-primary">Start</button>
+      <button id="pauseButton" class="btn btn-secondary btn-pause" disabled>Pause</button>
+      <button id="stopButton" class="btn btn-secondary btn-stop" disabled>Stop</button>
+    </div>
+
+    <!-- Secondary Actions -->
+    <div class="actions">
+      <button id="downloadCurrentButton" class="action-btn action-btn-download">Download Data</button>
+      <button id="clearDataButton" class="action-btn action-btn-danger">Clear Data</button>
+    </div>
+
+    <!-- Current Activity -->
+    <div class="section">
+      <div class="section-title">Current Activity</div>
+      <div class="info-row">
+        <span class="info-label">Keyword:</span>
+        <span class="info-value" id="currentKeyword">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Table:</span>
+        <span class="info-value" id="currentTable">-</span>
+      </div>
+    </div>
+
+    <!-- Status Indicator -->
+    <div class="status-section">
+      <div class="status-badge-bottom" id="processingStatus">Idle</div>
+      <div id="status" class="status-message"></div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

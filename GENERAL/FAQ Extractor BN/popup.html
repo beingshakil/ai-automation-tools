@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>FAQ Data Extractor</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <h2>FAQ Data Extractor</h2>
+      <div class="input-group">
+        <label for="faqQuantity">FAQs Quantity:</label>
+        <input
+          type="number"
+          id="faqQuantity"
+          min="1"
+          placeholder="Leave empty for all available"
+        />
+      </div>
+      <button id="faqBtn">Extract FAQ</button>
+      <button id="downloadBtn" disabled>Download Excel</button>
+      <button id="clearBtn">Clear Data</button>
+      <div id="status"></div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

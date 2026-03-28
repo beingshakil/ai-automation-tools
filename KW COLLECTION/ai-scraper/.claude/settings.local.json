@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//d/0. KHALID/IRD REPOS/IRD-Extensions/KW COLLECTION/**)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run build:*)",
+      "Bash(node:*)",
+      "Bash(copy:*)",
+      "Bash(npm install:*)",
+      "Bash(python3:*)",
+      "Bash(python -c:*)"
+    ]
+  }
+}

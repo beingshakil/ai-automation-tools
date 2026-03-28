@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>SEMrush Scraper</title>
+    <link rel="stylesheet" href="popup.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+
+  <body>
+    <div class="container">
+      <!-- Compact Header -->
+      <header class="header">
+        <div class="brand">
+          <div class="logo-icon">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 12z"
+              ></path>
+              <path d="M21 3v9h-9"></path>
+            </svg>
+          </div>
+          <h1>SEMrush Scraper</h1>
+        </div>
+      </header>
+
+      <!-- Status Card -->
+      <div class="card status-card">
+        <!-- Semrush Stats -->
+        <div class="scraper-section">
+          <div class="scraper-header">Semrush</div>
+          <div class="stats-row">
+            <div class="stat-item">
+              <span class="stat-label">Input</span>
+              <strong class="stat-value" id="semrushInputCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-label">Done</span>
+              <strong class="stat-value" id="semrushDoneCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item success">
+              <span class="stat-label">Stored</span>
+              <strong class="stat-value" id="semrushStoredCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item error">
+              <span class="stat-label">Errors</span>
+              <strong class="stat-value" id="semrushErrorCount">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Google Stats -->
+        <div class="scraper-section">
+          <div class="scraper-header">Google</div>
+          <div class="stats-row">
+            <div class="stat-item">
+              <span class="stat-label">Input</span>
+              <strong class="stat-value" id="googleInputCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-label">Done</span>
+              <strong class="stat-value" id="googleDoneCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item success">
+              <span class="stat-label">Stored</span>
+              <strong class="stat-value" id="googleStoredCount">0</strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item error">
+              <span class="stat-label">Errors</span>
+              <strong class="stat-value" id="googleErrorCount">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="progress-section">
+          <div class="progress-bar">
+            <div id="progressBar"></div>
+          </div>
+          <span class="progress-count" id="progressCount">0/0</span>
+          <span class="status-text" id="status">Idle</span>
+        </div>
+
+        <!-- Segmented Progress Summary Bar -->
+        <div class="segmented-progress-container">
+          <div class="segmented-progress-bar" id="segmentedProgressBar">
+            <div class="segment segment-done" id="segmentDone"></div>
+            <div class="segment segment-error" id="segmentError"></div>
+            <div class="segment segment-pending" id="segmentPending"></div>
+          </div>
+          <div class="segmented-legend">
+            <span class="legend-item"><span class="legend-dot done"></span>Done</span>
+            <span class="legend-item"><span class="legend-dot error"></span>Error</span>
+            <span class="legend-item"><span class="legend-dot pending"></span>Pending</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls Card -->
+      <div class="card controls-card">
+        <!-- Mode Selection Dropdown -->
+        <div class="control-row">
+          <label class="mode-label">Scrape Mode:</label>
+          <select id="scrapeMode" class="mode-select">
+            <option value="organic">Organic Research</option>
+            <option value="keywordgap">Keyword Gap</option>
+            <option value="keywordmagic">Keyword Magic Tool</option>
+          </select>
+        </div>
+
+        <!-- CSV Load Row for Organic Research -->
+        <div class="control-row csv-row" id="organicCsvRow">
+          <input type="file" id="csvFileInput" accept=".csv" hidden />
+          <button id="loadCSVBtn" class="btn btn-outline" title="Load CSV">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            Load CSV
+          </button>
+        </div>
+
+        <!-- Organic Research: Exact Country Option -->
+        <div class="control-row" id="organicExactCountryRow">
+          <label class="mode-label" for="organicExactCountryToggle"
+            >Specific Country:</label
+          >
+          <input
+            type="checkbox"
+            id="organicExactCountryToggle"
+            class="compact-checkbox"
+          />
+        </div>
+
+        <!-- Organic Research: Top page mode (Domain Overview -> Top Country -> Positions) -->
+        <div class="control-row" id="organicTopPageRow">
+          <label class="mode-label" for="organicTopPageToggle">Top page:</label>
+          <input
+            type="checkbox"
+            id="organicTopPageToggle"
+            class="compact-checkbox"
+          />
+        </div>
+
+        <!-- Organic Research: Country Selector (only when enabled) -->
+        <div
+          class="control-row"
+          id="organicCountrySelectRow"
+          style="display: none"
+        >
+          <label class="mode-label" for="organicExactCountrySelect"
+            >Exact Country:</label
+          >
+          <select id="organicExactCountrySelect" class="mode-select"></select>
+        </div>
+
+        <!-- CSV Load Row for Keyword Gap (reads from Keyword Gap.csv) -->
+        <div class="control-row csv-row" id="keywordGapCsvRow" style="display: none;">
+          <button id="reloadKeywordGapBtn" class="btn btn-outline" title="Reload Keyword Gap.csv">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3"/>
+            </svg>
+            Reload CSV
+          </button>
+          <div class="csv-counts-group">
+            <span class="csv-count-label">Ours: <strong id="ourWebsiteCount">0</strong></span>
+            <span class="csv-count-label">Comp: <strong id="competitorsCount">0</strong></span>
+          </div>
+        </div>
+
+        <!-- CSV Load Row for Keyword Magic Tool -->
+        <div class="control-row csv-row" id="keywordMagicCsvRow" style="display: none;">
+          <input type="file" id="keywordMagicCsvInput" accept=".csv" hidden />
+          <button id="loadKeywordMagicBtn" class="btn btn-outline" title="Load Keywords CSV">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            Magic Tool Input
+          </button>
+          <span class="csv-count" id="keywordMagicCount">0</span>
+        </div>
+
+        <!-- Row Range Inputs -->
+        <div class="control-row">
+          <div class="row-input-group">
+            <label>Start</label>
+            <input
+              type="number"
+              id="startRowInput"
+              min="2"
+              value="2"
+              class="compact-input"
+            />
+          </div>
+          <div class="row-input-group">
+            <label>End</label>
+            <input
+              type="number"
+              id="endRowInput"
+              min="2"
+              class="compact-input"
+              placeholder="All"
+            />
+          </div>
+        </div>
+
+        <!-- Organic Research: Rotate/Reset Semrush tab between inputs -->
+        <div class="control-row" id="semrushTabResetDelayRow">
+          <div class="row-input-group">
+            <label for="semrushTabResetDelayInput">Tab Reset (s)</label>
+            <input
+              type="number"
+              id="semrushTabResetDelayInput"
+              min="0"
+              step="1"
+              class="compact-input"
+              placeholder="Off"
+            />
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="actions-row">
+          <button class="btn btn-primary" id="startBtn">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            Semrush
+          </button>
+          <button class="btn btn-secondary" id="fetchGoogleBtn" title="Fetch from Google">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            Google
+          </button>
+          <button class="btn btn-accent" id="startBothBtn" title="Run Google + Semrush">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            Both
+          </button>
+          <button class="btn btn-danger" id="stopBtn">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            </svg>
+            Stop
+          </button>
+        </div>
+
+        <!-- Secondary Actions -->
+        <div class="card-footer">
+          <button class="btn btn-xs btn-ghost" id="downloadBtn">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Download
+          </button>
+          <div class="divider-dot"></div>
+          <button class="btn btn-xs btn-ghost" id="clearScrapedBtn">
+            Clear Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Table Section -->
+      <div class="table-container">
+        <div class="table-header-row" id="statusTableHeader">
+          <span id="liveStatusHeader">Live Status</span>
+          <button
+            class="btn-toggle"
+            id="toggleStatusBtn"
+            title="Toggle Status Table"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="chevron-icon"
+            >
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
+        <div class="table-scroll" id="statusTableScroll" style="display: none">
+          <table>
+            <thead>
+              <tr>
+                <th width="60">Status</th>
+                <th>URL</th>
+                <th width="60" class="text-center">Cntry</th>
+              </tr>
+            </thead>
+            <tbody id="extractionStatusTableBody">
+              <tr>
+                <td colspan="3" class="empty-state">Ready to start...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Error Log Section -->
+      <div class="table-container error-log-container" id="errorLogContainer" style="display: none">
+        <div class="table-header-row error-header" id="errorLogHeader">
+          <span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            Errors (<span id="errorLogCount">0</span>)
+          </span>
+          <div class="error-actions">
+            <button class="btn btn-xs btn-outline" id="retryFailedBtn" title="Retry all failed items">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3"/>
+              </svg>
+              Retry Failed
+            </button>
+            <button
+              class="btn-toggle"
+              id="toggleErrorLogBtn"
+              title="Toggle Error Log"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="chevron-icon"
+              >
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="table-scroll error-scroll" id="errorLogScroll" style="display: none">
+          <table>
+            <thead>
+              <tr>
+                <th width="40">Row</th>
+                <th>URL/Keyword</th>
+                <th width="100">Reason</th>
+              </tr>
+            </thead>
+            <tbody id="errorLogTableBody">
+              <tr>
+                <td colspan="3" class="empty-state">No errors yet</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Notification Settings -->
+      <div class="notification-settings">
+        <label class="notification-toggle">
+          <input type="checkbox" id="enableNotifications" />
+          <span class="notification-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            Notify on complete/errors
+          </span>
+        </label>
+      </div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

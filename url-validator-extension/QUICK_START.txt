@@ -1,0 +1,81 @@
+================================================================================
+                    URL VALIDATOR CHROME EXTENSION
+                         Quick Start Guide
+================================================================================
+
+WHAT THIS EXTENSION DOES:
+-------------------------
+✓ Reads URLs from your Input.xlsx file
+✓ Automatically visits each URL in Chrome
+✓ Checks if the page is working or shows "Page Not Found" (404)
+✓ Generates a CSV report with validation results
+
+INSTALLATION (3 STEPS):
+-----------------------
+1. Open Chrome and type: chrome://extensions/
+2. Turn ON "Developer mode" (toggle switch in top-right)
+3. Click "Load unpacked" and select this folder:
+   D:\Valid page\url-validator-extension
+
+HOW TO USE:
+-----------
+1. Click the extension icon (V) in your Chrome toolbar
+2. Click "Choose Excel File" and select Input.xlsx
+3. (Optional) Adjust settings:
+   - Delay between URLs: 3-5 seconds recommended
+   - Page load timeout: 10-15 seconds recommended
+4. Click "Start Validation"
+5. Wait for it to finish checking all URLs
+6. Click "Download Results CSV"
+
+YOUR INPUT FILE FORMAT:
+-----------------------
+Your Excel file should have URLs in the FIRST COLUMN like this:
+
+| Column A (URLs)                          |
+|------------------------------------------|
+| https://example.com/page1                |
+| https://example.com/page2                |
+| https://example.com/page3                |
+
+IMPORTANT: URLs must start with http:// or https://
+
+OUTPUT CSV FORMAT:
+------------------
+You'll get a CSV file like this:
+
+URL,Last crawled,Validity
+https://example.com/page1,2025-12-23,valid
+https://example.com/page2,2025-12-23,404
+https://example.com/page3,2025-12-23,valid
+
+WHERE:
+- "valid" = Page is working ✓
+- "404" = Page not found ✗
+- "Timeout" = Page took too long to load
+- "Error" = Other errors occurred
+
+TIPS:
+-----
+√ Close unnecessary tabs before starting
+√ Don't close the extension popup while it's running
+√ For 100+ URLs, consider splitting into smaller batches
+√ Make sure you have stable internet connection
+
+TROUBLESHOOTING:
+----------------
+Q: "No valid URLs found"
+A: Make sure URLs are in the first column and start with http:// or https://
+
+Q: Extension won't load
+A: Enable Developer mode in chrome://extensions/
+
+Q: Too many timeout errors
+A: Increase the "Page load timeout" setting
+
+Q: Extension is very slow
+A: This is normal - it checks URLs one at a time to avoid overwhelming your browser
+
+================================================================================
+For detailed documentation, see README.md or INSTALLATION.md
+================================================================================

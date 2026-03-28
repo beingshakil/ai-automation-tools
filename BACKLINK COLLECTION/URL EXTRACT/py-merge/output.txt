@@ -1,0 +1,1431 @@
+File Name : background.js
+
+let scrapingState = {
+  isRunning: false,
+  isPaused: false,
+  currentIndex: 0,
+  startIndex: 0,
+  endIndex: 0,
+  totalProcessed: 0,
+  extractedData: [],
+  allData: [], // Add this for storing all data
+  suffix: "",
+  pagesCount: 1,
+  inputUrls: []
+};
+
+let pendingDownloads = [];
+
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === "startSearch") {
+    performSearch(request.keyword, request.country).then(sendResponse);
+    return true;
+  } else if (request.action === "getCompetitors") {
+    getCompetitorsForUrl(request.url).then(sendResponse);
+    return true;
+  } else if (request.action === "extractSerpData") {
+    extractSerpData(request.keyword, request.prefix, request.suffix, request.pagesCount).then(sendResponse);
+    return true;
+  } else if (request.action === "startExtraction") {
+    startBackgroundExtraction(request.config).then(sendResponse);
+    return true;
+  } else if (request.action === "pauseExtraction") {
+    pauseExtraction();
+    sendResponse({ success: true });
+  } else if (request.action === "getState") {
+    sendResponse({ 
+      state: scrapingState,
+      progress: scrapingState.isRunning || scrapingState.isPaused ? {
+        current: scrapingState.currentIndex - scrapingState.startIndex + 1,
+        total: scrapingState.endIndex - scrapingState.startIndex
+      } : null,
+      pendingDownloads: pendingDownloads
+    });
+  } else if (request.action === "downloadPartial") {
+    sendResponse({ data: scrapingState.allData });
+  } else if (request.action === "clearData") {
+    scrapingState = {
+      isRunning: false,
+      isPaused: false,
+      currentIndex: 0,
+      startIndex: 0,
+      endIndex: 0,
+      totalProcessed: 0,
+      extractedData: [],
+      allData: [],
+      suffix: "",
+      pagesCount: 1,
+      inputUrls: []
+    };
+    pendingDownloads = [];
+    sendResponse({ success: true });
+  } else if (request.action === "downloadAllData") {
+    sendResponse({ success: true, data: scrapingState.allData });
+  } else if (request.action === "clearPendingDownloads") {
+    pendingDownloads = [];
+    sendResponse({ success: true });
+  }
+});
+
+async function performSearch(keyword, country) {
+  const domains = new Set();
+  // Use country-specific Google domain
+  const googleDomain = country.googleDomain || "google.com";
+  const baseUrl = `https://www.${googleDomain}/search`;
+
+  try {
+    // Create a new tab for searching
+    const tab = await chrome.tabs.create({
+      url: `${baseUrl}?q=${encodeURIComponent(keyword)}`,
+      active: false,
+    });
+
+    // Wait for the page to load completely
+    await waitForTabLoad(tab.id);
+
+    // Ensure content script is injected
+    await ensureContentScriptInjected(tab.id);
+
+    // Collect domains from 5 pages
+    for (let page = 0; page < 5; page++) {
+      if (page > 0) {
+        // Navigate to next page
+        const nextPageUrl = `${baseUrl}?q=${encodeURIComponent(
+          keyword
+        )}&start=${page * 10}`;
+        await chrome.tabs.update(tab.id, { url: nextPageUrl });
+        await waitForTabLoad(tab.id);
+        await ensureContentScriptInjected(tab.id);
+      }
+
+      // Extract domains from current page with retry logic
+      try {
+        const results = await sendMessageWithRetry(tab.id, {
+          action: "extractDomains",
+        });
+        if (results && results.domains) {
+          results.domains.forEach((domain) => domains.add(domain));
+        }
+      } catch (extractError) {
+        console.log(
+          `Domain extraction failed for page ${page + 1}:`,
+          extractError.message
+        );
+        // Continue to next page even if this one failed
+      }
+    }
+
+    // Close the tab
+    await chrome.tabs.remove(tab.id);
+
+    return { success: true, domains: Array.from(domains) };
+  } catch (error) {
+    console.error("Search error:", error);
+    return { success: false, error: error.message };
+  }
+}
+
+// Helper function to wait for tab to load completely
+async function waitForTabLoad(tabId, maxRetries = 30) {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const tab = await chrome.tabs.get(tabId);
+
+      // Check if tab is complete or if it's been loading for a reasonable time
+      if (tab.status === "complete" || i > 10) {
+        // Additional wait for dynamic content to load
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return;
+      }
+
+      // If tab is still loading, wait a bit more
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    } catch (error) {
+      console.log(`Tab load check ${i + 1} failed:`, error.message);
+      // If we can't get tab info, wait and try again
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+
+  // If we get here, the tab might still be loading but we'll proceed anyway
+  console.log("Tab loading timeout reached, proceeding anyway...");
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+}
+
+// Helper function to ensure content script is injected
+async function ensureContentScriptInjected(tabId, maxRetries = 8) {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      // First, try to ping existing content script
+      const response = await chrome.tabs.sendMessage(
+        tabId,
+        { action: "ping" },
+        { frameId: 0 }
+      );
+      if (response && response.ready) {
+        return; // Content script is already working
+      }
+    } catch (error) {
+      // Content script not ready, try to inject it
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tabId, allFrames: false },
+          files: ["content.js"],
+        });
+
+        // Wait for script to initialize
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+
+        // Test if it's working
+        const testResponse = await chrome.tabs.sendMessage(
+          tabId,
+          { action: "ping" },
+          { frameId: 0 }
+        );
+        if (testResponse && testResponse.ready) {
+          return; // Successfully injected and working
+        }
+      } catch (injectError) {
+        console.log(
+          `Content script injection attempt ${i + 1} failed:`,
+          injectError.message
+        );
+      }
+    }
+
+    // Wait before retry with increasing delay
+    const delay = Math.min(1000 + i * 500, 3000);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+
+  // If all attempts failed, try one more time with a longer wait
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await chrome.scripting.executeScript({
+      target: { tabId: tabId, allFrames: false },
+      files: ["content.js"],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+    const finalTest = await chrome.tabs.sendMessage(
+      tabId,
+      { action: "ping" },
+      { frameId: 0 }
+    );
+    if (finalTest && finalTest.ready) {
+      return;
+    }
+  } catch (finalError) {
+    console.log("Final injection attempt failed:", finalError.message);
+  }
+
+  throw new Error("Failed to inject content script after multiple attempts");
+}
+
+// Helper function to send message with retry logic
+async function sendMessageWithRetry(tabId, message, maxRetries = 3) {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      return await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
+    } catch (error) {
+      if (i === maxRetries - 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+}
+
+// Helper function to extract keywords from URL
+function extractKeywordsFromUrl(url) {
+  try {
+    const urlObj = new URL(url);
+    const pathname = urlObj.pathname;
+
+    // Extract words from the path, removing common separators
+    const words = pathname
+      .split(/[\/\-_]/)
+      .filter((word) => word.length > 2) // Keep words longer than 2 chars
+      .filter(
+        (word) =>
+          !["www", "com", "org", "net", "countries", "country"].includes(
+            word.toLowerCase()
+          )
+      )
+      .join(" ");
+
+    // Clean up and return
+    return words.trim() || urlObj.hostname;
+  } catch (e) {
+    return url;
+  }
+}
+
+// New function to get competitors for a specific URL
+async function getCompetitorsForUrl(targetUrl) {
+  const competitors = new Set();
+  const googleDomain = "google.com";
+  const baseUrl = `https://www.${googleDomain}/search`;
+
+  try {
+    // Extract keywords from URL to use as search query
+    const searchQuery = extractKeywordsFromUrl(targetUrl);
+
+    console.log(
+      `Searching Google for: "${searchQuery}" from URL: ${targetUrl}`
+    );
+
+    // Create a new tab for searching
+    const tab = await chrome.tabs.create({
+      url: `${baseUrl}?q=${encodeURIComponent(searchQuery)}`,
+      active: false,
+    });
+
+    // Wait for the page to load completely
+    await waitForTabLoad(tab.id);
+
+    // Ensure content script is injected
+    await ensureContentScriptInjected(tab.id);
+
+    // Extract competitor domains from the first page only (top 10 results)
+    try {
+      const results = await sendMessageWithRetry(tab.id, {
+        action: "extractDomains",
+      });
+      if (results && results.domains) {
+        results.domains.forEach((domain) => {
+          // Exclude the input URL's domain from competitors
+          try {
+            const inputDomain = new URL(targetUrl).hostname;
+            const competitorDomain = new URL(domain).hostname;
+            if (competitorDomain !== inputDomain) {
+              competitors.add(domain);
+            }
+          } catch (e) {
+            // If URL parsing fails, still add it
+            competitors.add(domain);
+          }
+        });
+      }
+    } catch (extractError) {
+      console.log(`Domain extraction failed:`, extractError.message);
+    }
+
+    // Close the tab
+    await chrome.tabs.remove(tab.id);
+
+    return { success: true, competitors: Array.from(competitors).slice(0, 10) };
+  } catch (error) {
+    console.error("Competitor search error:", error);
+    return { success: false, error: error.message, competitors: [] };
+  }
+}
+
+async function extractSerpData(keyword, prefix, suffix, pagesCount = 1) {
+  const googleDomain = "google.com";
+  const baseUrl = `https://www.${googleDomain}/search`;
+  const searchQuery = `${prefix} ${keyword} ${suffix}`.trim();
+  
+  const allData = {
+    keyword,
+    searchQuery,
+    aiOverview: "",
+    aiOverviewSites: "",
+    faqs: [],
+    organicResults: [],
+    peopleAlsoSearchFor: [],
+    searchSuggestions: []
+  };
+
+  try {
+    const tab = await chrome.tabs.create({
+      url: `${baseUrl}?q=${encodeURIComponent(searchQuery)}`,
+      active: false,
+    });
+
+    // Scrape multiple pages
+    for (let page = 0; page < pagesCount; page++) {
+      if (page > 0) {
+        const nextPageUrl = `${baseUrl}?q=${encodeURIComponent(searchQuery)}&start=${page * 10}`;
+        await chrome.tabs.update(tab.id, { url: nextPageUrl });
+        await waitForTabLoad(tab.id);
+        await ensureContentScriptInjected(tab.id);
+      } else {
+        await waitForTabLoad(tab.id);
+        await ensureContentScriptInjected(tab.id);
+      }
+
+      const results = await sendMessageWithRetry(tab.id, {
+        action: "extractAllSerpData",
+      });
+
+      // Merge results
+      if (page === 0) {
+        allData.aiOverview = results.aiOverview || "";
+        allData.aiOverviewSites = results.aiOverviewSites || "";
+        allData.searchSuggestions = results.searchSuggestions || [];
+      }
+      
+      allData.faqs.push(...(results.faqs || []));
+      allData.organicResults.push(...(results.organicResults || []));
+      
+      results.peopleAlsoSearchFor?.forEach(item => {
+        if (!allData.peopleAlsoSearchFor.includes(item)) {
+          allData.peopleAlsoSearchFor.push(item);
+        }
+      });
+    }
+
+    await chrome.tabs.remove(tab.id);
+    return { success: true, data: allData };
+  } catch (error) {
+    console.error("SERP extraction error:", error);
+    return { success: false, data: allData };
+  }
+}
+
+async function startBackgroundExtraction(config) {
+  if (scrapingState.isRunning && !scrapingState.isPaused) {
+    return { success: false, message: "Already running" };
+  }
+
+  if (!scrapingState.isPaused) {
+    scrapingState = {
+      isRunning: true,
+      isPaused: false,
+      currentIndex: config.startIndex,
+      startIndex: config.startIndex,
+      endIndex: config.endIndex,
+      totalProcessed: 0,
+      extractedData: [],
+      allData: config.resumeData || [],
+      suffix: config.suffix,
+      pagesCount: config.pagesCount,
+      inputUrls: config.inputUrls
+    };
+  } else {
+    scrapingState.isRunning = true;
+    scrapingState.isPaused = false;
+  }
+
+  runExtraction();
+  return { success: true };
+}
+
+function pauseExtraction() {
+  scrapingState.isPaused = true;
+  scrapingState.isRunning = false;
+}
+
+async function runExtraction() {
+  for (let i = scrapingState.currentIndex; i < scrapingState.endIndex; i++) {
+    if (scrapingState.isPaused) {
+      notifyPopup({ type: "paused", state: scrapingState });
+      return;
+    }
+
+    const keyword = scrapingState.inputUrls[i];
+    scrapingState.currentIndex = i;
+    
+    notifyPopup({ 
+      type: "progress", 
+      current: i - scrapingState.startIndex + 1, 
+      total: scrapingState.endIndex - scrapingState.startIndex,
+      state: scrapingState
+    });
+
+    const serpData = await extractSerpData(keyword, "", scrapingState.suffix, scrapingState.pagesCount);
+    scrapingState.allData.push(serpData.data || serpData);
+    scrapingState.totalProcessed++;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  
+  scrapingState.isRunning = false;
+  scrapingState.isPaused = false;
+  
+  notifyPopup({ 
+    type: "complete", 
+    state: scrapingState,
+    totalItems: scrapingState.totalProcessed
+  });
+}
+
+function generateCsvData(results) {
+  let csv = "Keyword,Search Query,AI_Overview,AI_Overview_Sites,FAQ_Question,FAQ_Answer,People_Also_Search_For,Search_Suggestions,Result_Title,Result_URL,Result_Description\n";
+  results.forEach((data) => {
+    const maxRows = Math.max(1, data.faqs.length, data.organicResults.length);
+    for (let i = 0; i < maxRows; i++) {
+      const row = [];
+      row.push(i === 0 ? `"${data.keyword}"` : '');
+      row.push(i === 0 ? `"${data.searchQuery}"` : '');
+      row.push(i === 0 ? `"${(data.aiOverview || '').replace(/"/g, '""')}"` : '');
+      row.push(i === 0 ? `"${(data.aiOverviewSites || '').replace(/"/g, '""')}"` : '');
+      row.push(data.faqs[i] ? `"${data.faqs[i].question.replace(/"/g, '""')}"` : '');
+      row.push(data.faqs[i] ? `"${data.faqs[i].answer.replace(/"/g, '""')}"` : '');
+      row.push(i === 0 ? `"${data.peopleAlsoSearchFor.join(', ').replace(/"/g, '""')}"` : '');
+      row.push(i === 0 ? `"${data.searchSuggestions.join(', ').replace(/"/g, '""')}"` : '');
+      row.push(data.organicResults[i] ? `"${data.organicResults[i].title.replace(/"/g, '""')}"` : '');
+      row.push(data.organicResults[i] ? `"${data.organicResults[i].url}"` : '');
+      row.push(data.organicResults[i] ? `"${data.organicResults[i].description.replace(/"/g, '""')}"` : '');
+      csv += row.join(',') + '\n';
+    }
+  });
+  return csv;
+}
+
+function performDownload(downloadData) {
+  const blob = new Blob([downloadData.csvData], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  chrome.downloads.download({
+    url: url,
+    filename: `SERP_Data/Batch_${downloadData.batchNum}_${downloadData.dateTime}.csv`,
+    saveAs: false,
+    conflictAction: "uniquify",
+  }, (downloadId) => {
+    if (chrome.runtime.lastError) {
+      console.error("Download error:", chrome.runtime.lastError);
+    } else {
+      console.log(`Batch ${downloadData.batchNum} downloaded successfully`);
+      setTimeout(() => {
+        pendingDownloads = pendingDownloads.filter(d => d.batchNum !== downloadData.batchNum);
+      }, 2000);
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  });
+}
+
+function notifyPopup(message) {
+  chrome.runtime.sendMessage(message).catch(() => {});
+}
+
+
+=====================
+
+File Name : content.js
+
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === "extractDomains") {
+    const domains = extractDomainsFromPage();
+    sendResponse({ domains: domains });
+  } else if (request.action === "ping") {
+    sendResponse({ ready: true });
+  } else if (request.action === "extractAllSerpData") {
+    extractAllSerpData().then(serpData => {
+      sendResponse(serpData);
+    });
+    return true; // Keep message channel open for async response
+  }
+});
+
+function extractDomainsFromPage() {
+  const urls = new Set();
+
+  // Target the main search result links with h3 tags (like in your screenshot)
+  // This selector targets the actual result links from Google search
+  const mainResultLinks = document.querySelectorAll('a[jsname="UWckNb"]');
+
+  mainResultLinks.forEach((link) => {
+    const href = link.getAttribute("href");
+    if (href && href.startsWith("http")) {
+      try {
+        const url = new URL(href);
+        // Only add if it's not a Google domain
+        if (!url.hostname.includes("google.") && url.hostname.length > 0) {
+          urls.add(href); // Add the full URL, not just the domain
+        }
+      } catch (e) {
+        // Invalid URL, skip
+      }
+    }
+  });
+
+  // If no results with that selector, try alternative selectors
+  if (urls.size === 0) {
+    const selectors = [
+      "div#search h3 a[href]",
+      "div.g a[href]",
+      "div[data-ved] h3 a[href]",
+      ".yuRUbf a[href]",
+    ];
+
+    selectors.forEach((selector) => {
+      const links = document.querySelectorAll(selector);
+      links.forEach((link) => {
+        const href = link.getAttribute("href");
+        if (href && href.startsWith("http")) {
+          try {
+            const url = new URL(href);
+            // Only add if it's not a Google domain
+            if (!url.hostname.includes("google.") && url.hostname.length > 0) {
+              urls.add(href); // Add the full URL
+            }
+          } catch (e) {
+            // Invalid URL, skip
+          }
+        }
+      });
+    });
+  }
+
+  console.log(`Extracted ${urls.size} URLs from Google search results`);
+  return Array.from(urls);
+}
+
+function extractAllSerpData() {
+  const data = {
+    aiOverview: "",
+    aiOverviewSites: "",
+    faqs: [],
+    organicResults: [],
+    peopleAlsoSearchFor: [],
+    searchSuggestions: []
+  };
+
+  // Extract AI Overview
+  const aiOverviewEl = document.querySelector('[data-attrid="wa:/description"], [aria-label*="AI Overview"], .pWvJNd');
+  if (aiOverviewEl) {
+    data.aiOverview = aiOverviewEl.innerText || "";
+    const aiSiteEls = aiOverviewEl.querySelectorAll('a[href]');
+    const sites = [];
+    aiSiteEls.forEach(link => {
+      const href = link.getAttribute('href');
+      if (href && href.startsWith('http')) sites.push(href);
+    });
+    data.aiOverviewSites = sites.join(', ');
+  }
+
+  // Extract FAQs - Updated selector and extraction logic
+  const faqButtons = document.querySelectorAll('[jsname="tJHJj"], [role="button"][aria-expanded], .dnXCYb');
+  const faqData = [];
+  
+  faqButtons.forEach((button, index) => {
+    try {
+      const questionEl = button.querySelector('.JCzEY, .CSkcDe, .JlqpRe span');
+      const question = questionEl ? questionEl.innerText.trim() : "";
+      
+      if (question) {
+        const parentContainer = button.closest('[jsname="YrZdPb"], .roMIYb');
+        const answerEl = parentContainer?.querySelector('.wDYxhc, .IZE3Td, .LGOjhe');
+        const answer = answerEl ? answerEl.innerText.trim() : "";
+        
+        if (!faqData.some(faq => faq.question === question)) {
+          faqData.push({ 
+            question: question, 
+            answer: answer || "Answer not available"
+          });
+        }
+      }
+    } catch (e) {
+      console.log('FAQ extraction error for item', index);
+    }
+  });
+  
+  data.faqs = faqData;
+
+  // Extract organic results
+  const organicEls = document.querySelectorAll('.g:not(.kno-kp), .tF2Cxc');
+  organicEls.forEach(el => {
+    const titleEl = el.querySelector('h3');
+    const linkEl = el.querySelector('a[href]');
+    const descEl = el.querySelector('.VwiC3b, [data-sncf], .lEBKkf');
+    if (titleEl && linkEl) {
+      data.organicResults.push({
+        title: titleEl.innerText || "",
+        url: linkEl.getAttribute('href') || "",
+        description: descEl?.innerText || ""
+      });
+    }
+  });
+
+  // Extract "People also search for"
+  const peopleSearchEls = document.querySelectorAll('[aria-label*="People also search for"] .s75CSd, .B2VR9 .dg6jd, .eJH8qe + div a');
+  peopleSearchEls.forEach(el => {
+    const text = el.innerText?.trim();
+    if (text && !data.peopleAlsoSearchFor.includes(text)) {
+      data.peopleAlsoSearchFor.push(text);
+    }
+  });
+
+  // Extract search suggestions - Updated with Promise for async operation
+  return new Promise((resolve) => {
+    const searchInput = document.querySelector('input[name="q"], #APjFqb, textarea#APjFqb');
+    
+    if (searchInput) {
+      searchInput.focus();
+      searchInput.click();
+      
+      setTimeout(() => {
+        const suggestionEls = document.querySelectorAll(
+          '.OBMEnb .wM6W7d span, ' +
+          '[role="listbox"] [role="option"] .wM6W7d, ' +
+          '.G43f7e .wM6W7d, ' +
+          '.sbct .wM6W7d span'
+        );
+        
+        suggestionEls.forEach(el => {
+          const text = el.innerText?.trim()
+            .replace(/<\/?b>/g, '')
+            .replace(/&lt;.*?&gt;/g, '');
+          if (text && text.length > 2 && !data.searchSuggestions.includes(text)) {
+            data.searchSuggestions.push(text);
+          }
+        });
+        
+        searchInput.blur();
+        resolve(data);
+      }, 800);
+    } else {
+      resolve(data);
+    }
+  });
+}
+
+
+=====================
+
+File Name : popup.html
+
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        width: 350px;
+        padding: 20px;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+      }
+      .container {
+        background: white;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      }
+      h2 {
+        margin-top: 0;
+        color: #333;
+        text-align: center;
+        font-size: 22px;
+        margin-bottom: 20px;
+      }
+      .input-group {
+        margin-bottom: 20px;
+      }
+      .input-group label {
+        display: block;
+        margin-bottom: 2px;
+        color: #555;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .input-group input {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        font-size: 14px;
+        box-sizing: border-box;
+      }
+      .input-row {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 15px;
+      }
+      .input-row .input-group {
+        flex: 1;
+        margin-bottom: 0;
+      }
+      .button-row {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      button {
+        flex: 1;
+        padding: 12px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: 600;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+      }
+      button:disabled {
+        background: #cccccc;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+      }
+      #pauseBtn {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        display: none;
+      }
+      #pauseBtn:hover {
+        box-shadow: 0 5px 20px rgba(245, 87, 108, 0.4);
+      }
+      #downloadBtn {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        display: none;
+      }
+      #downloadBtn:hover {
+        box-shadow: 0 5px 20px rgba(79, 172, 254, 0.4);
+      }
+      #clearBtn:hover { box-shadow: 0 5px 20px rgba(255, 107, 107, 0.4); }
+      .progress-container {
+        margin-bottom: 20px;
+        display: none;
+      }
+      .progress-bar-bg {
+        width: 100%;
+        height: 30px;
+        background-color: #f0f0f0;
+        border-radius: 15px;
+        overflow: hidden;
+        position: relative;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+        width: 0%;
+        transition: width 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 14px;
+      }
+      .progress-text {
+        text-align: center;
+        margin-top: 10px;
+        color: #555;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      #status {
+        padding: 12px;
+        border-radius: 8px;
+        display: none;
+        font-size: 14px;
+        text-align: center;
+        margin-top: 15px;
+      }
+      .success {
+        background-color: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+      }
+      .error {
+        background-color: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+      }
+      .info {
+        background-color: #d1ecf1;
+        color: #0c5460;
+        border: 1px solid #bee5eb;
+      }
+      .file-info {
+        background-color: #f8f9fa;
+        padding: 12px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        font-size: 14px;
+        color: #555;
+        text-align: center;
+        border: 1px solid #dee2e6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>SERP Data Extractor</h2>
+      <div class="file-info" id="fileInfo">Loading input.csv...</div>
+      <div class="input-group">
+        <label for="suffixDropdown">Suffix Keywords</label>
+        <select id="suffixDropdown" style="width: 50%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px;">
+          <option value="">Select options</option>
+        </select>
+        <div id="suffixCheckboxes" style="display:none; margin-top:10px; padding:10px; background:#f8f9fa; border-radius:6px;">
+          <label style="display:flex; align-items:center; margin-bottom:8px;">
+            <input type="checkbox" value="faqs" style="width:auto; margin-right:8px;"> FAQs
+          </label>
+          <label style="display:flex; align-items:center; margin-bottom:8px;">
+            <input type="checkbox" value="blogs" style="width:auto; margin-right:8px;"> Blogs
+          </label>
+          <label style="display:flex; align-items:center; margin-bottom:8px;">
+            <input type="checkbox" value="custom" style="width:auto; margin-right:8px;"> Custom
+          </label>
+          <input type="text" id="customSuffixInput" placeholder="Enter custom suffix" style="display:none; width:100%; padding:8px; margin-top:5px;">
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="startRow">Starting Row</label>
+          <input type="number" id="startRow" min="1" value="1" placeholder="Start from row">
+        </div>
+        <div class="input-group">
+          <label for="endRow">Ending Row</label>
+          <input type="number" id="endRow" min="1" placeholder="End at row (leave empty for all)">
+        </div>
+      </div>
+      <div class="input-group">
+        <label for="pagesInput">Number of Google Pages to Scrape</label>
+        <input type="number" id="pagesInput" min="1" max="10" value="1" placeholder="1-10">
+      </div>
+      <div class="button-row">
+        <button id="startBtn">Start</button>
+        <button id="pauseBtn">Pause</button>
+        <button id="downloadBtn">Download</button>
+        <button id="clearBtn" style="background: linear-gradient(135deg, #fd1616 0%, #feca57 100%);">Clear Data</button>
+      </div>
+      <div class="progress-container" id="progressContainer">
+        <div class="progress-bar-bg">
+          <div class="progress-bar" id="progressBar">0%</div>
+        </div>
+        <div class="progress-text" id="progressText">Preparing...</div>
+      </div>
+      <div id="status"></div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>
+
+
+=====================
+
+File Name : popup.js
+
+let inputUrls = [];
+let batchSize = 10;
+let currentState = null;
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadInputCsv();
+  await loadCurrentState();
+  
+  document.getElementById("startBtn").addEventListener("click", handleStart);
+  document.getElementById("pauseBtn").addEventListener("click", handlePause);
+  document.getElementById("downloadBtn").addEventListener("click", handleDownloadPartial);
+  document.getElementById("clearBtn").addEventListener("click", handleClear);
+  document.getElementById("suffixDropdown").addEventListener("click", () => {
+    const checkboxes = document.getElementById("suffixCheckboxes");
+    checkboxes.style.display = checkboxes.style.display === "none" ? "block" : "none";
+  });
+  document.querySelector('input[value="custom"]').addEventListener("change", (e) => {
+    const customInput = document.getElementById("customSuffixInput");
+    customInput.style.display = e.target.checked ? "block" : "none";
+  });
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message.type === "progress") {
+      updateProgress(message.current, message.total);
+      currentState = message.state;
+    } else if (message.type === "paused") {
+      currentState = message.state;
+      updateUIForPausedState();
+    } else if (message.type === "complete") {
+      currentState = message.state;
+      updateUIForCompleteState();
+      showStatus(`🎉 Extraction completed! ${message.totalItems} items ready for download.`, "success");
+      document.getElementById("downloadBtn").style.display = "block";
+      
+      setTimeout(() => {
+        handleDownloadPartial();
+      }, 500);
+    }
+  });
+});
+
+async function loadInputCsv() {
+  try {
+    const response = await fetch(chrome.runtime.getURL("input.csv"));
+    const csvText = await response.text();
+    inputUrls = parseCsvUrls(csvText);
+    const fileInfo = document.getElementById("fileInfo");
+    const endRowInput = document.getElementById("endRow");
+    
+    if (inputUrls.length > 0) {
+      fileInfo.textContent = `✅ ${inputUrls.length} URLs loaded from input.csv`;
+      fileInfo.style.backgroundColor = "#d4edda";
+      fileInfo.style.color = "#155724";
+      fileInfo.style.borderColor = "#c3e6cb";
+      endRowInput.placeholder = `End at row (max: ${inputUrls.length})`;
+      endRowInput.max = inputUrls.length;
+    } else {
+      fileInfo.textContent = "⚠️ No URLs found in input.csv";
+      fileInfo.style.backgroundColor = "#fff3cd";
+      fileInfo.style.color = "#856404";
+      fileInfo.style.borderColor = "#ffeeba";
+    }
+  } catch (error) {
+    console.error("Error loading input.csv:", error);
+    document.getElementById("fileInfo").textContent = "❌ Error loading input.csv";
+    document.getElementById("fileInfo").style.backgroundColor = "#f8d7da";
+    document.getElementById("fileInfo").style.color = "#721c24";
+    showStatus("Error loading input.csv. Make sure the file exists in the extension folder.", "error");
+  }
+}
+
+async function loadCurrentState() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ action: "getState" }, (response) => {
+      if (response && response.state) {
+        currentState = response.state;
+        
+        if (response.pendingDownloads && response.pendingDownloads.length > 0) {
+          response.pendingDownloads.forEach(downloadData => {
+            downloadCsvDirectly(downloadData.csvData, downloadData.batchNum, downloadData.dateTime);
+          });
+          
+          const lastDownload = response.pendingDownloads[response.pendingDownloads.length - 1];
+          if (lastDownload.isLastBatch) {
+            setTimeout(() => {
+              updateUIForCompleteState();
+              showStatus(`🎉 All batches (${response.pendingDownloads.length} files) downloaded!`, "success");
+              chrome.runtime.sendMessage({ action: "clearPendingDownloads" });
+            }, 1000);
+          } else {
+            showStatus(`📥 ${response.pendingDownloads.length} batch(es) downloaded!`, "success");
+          }
+        }
+        
+        if (response.progress) {
+          updateProgress(response.progress.current, response.progress.total);
+        }
+        updateUIBasedOnState(currentState);
+      }
+      resolve();
+    });
+  });
+}
+
+function updateUIBasedOnState(state) {
+  if (!state) return;
+  
+  if (state.isRunning) {
+    document.getElementById("startBtn").disabled = true;
+    document.getElementById("startBtn").textContent = "Processing...";
+    document.getElementById("pauseBtn").style.display = "block";
+    document.getElementById("pauseBtn").disabled = false;
+    document.getElementById("pauseBtn").textContent = "Pause";
+    document.getElementById("progressContainer").style.display = "block";
+    showStatus("Extraction in progress...", "info");
+    const current = state.currentIndex - state.startIndex + 1;
+    const total = state.endIndex - state.startIndex;
+    updateProgress(current, total);
+  } else if (state.isPaused) {
+    updateUIForPausedState();
+    const current = state.currentIndex - state.startIndex + 1;
+    const total = state.endIndex - state.startIndex;
+    updateProgress(current, total);
+  } else if (state.totalProcessed > 0 && state.currentIndex === 0) {
+    updateUIForCompleteState();
+  } else {
+    document.getElementById("startBtn").disabled = false;
+    document.getElementById("startBtn").textContent = "Start";
+    document.getElementById("pauseBtn").style.display = "none";
+    document.getElementById("downloadBtn").style.display = "none";
+  }
+}
+
+function updateUIForPausedState() {
+  showStatus(
+    `⏸️ Paused at ${currentState.currentIndex - currentState.startIndex + 1} of ${currentState.endIndex - currentState.startIndex} URLs. ${currentState.extractedData.length} items extracted.`,
+    "info"
+  );
+  document.getElementById("startBtn").disabled = false;
+  document.getElementById("startBtn").textContent = "Resume";
+  document.getElementById("pauseBtn").textContent = "Paused";
+  document.getElementById("pauseBtn").disabled = true;
+  document.getElementById("downloadBtn").style.display = "block";
+}
+
+function updateUIForCompleteState() {
+  const progressContainer = document.getElementById("progressContainer");
+  const progressBar = document.getElementById("progressBar");
+  const progressText = document.getElementById("progressText");
+  
+  progressContainer.style.display = "block";
+  progressBar.style.width = "100%";
+  progressBar.textContent = "100%";
+  progressText.textContent = "✅ Process Completed Successfully!";
+  
+  document.getElementById("startBtn").disabled = false;
+  document.getElementById("startBtn").textContent = "Start";
+  document.getElementById("pauseBtn").style.display = "none";
+  document.getElementById("downloadBtn").style.display = "none";
+}
+
+function parseCsvUrls(csvText) {
+  const lines = csvText.split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length === 0) return [];
+
+  const header = lines[0].split(",");
+  const urlIdx = header.findIndex((h) => h.trim().toLowerCase() === "url");
+
+  if (urlIdx === -1) {
+    console.error('No "url" column found in CSV');
+    return [];
+  }
+
+  return lines
+    .slice(1)
+    .map((line) => line.split(",")[urlIdx].trim())
+    .filter((url) => url && url.length > 0);
+}
+
+function showStatus(message, type) {
+  const status = document.getElementById("status");
+  status.textContent = message;
+  status.className = type;
+  status.style.display = "block";
+}
+
+function updateProgress(current, total) {
+  const percentage = Math.round((current / total) * 100);
+  const progressBar = document.getElementById("progressBar");
+  const progressText = document.getElementById("progressText");
+  const progressContainer = document.getElementById("progressContainer");
+
+  progressContainer.style.display = "block";
+  progressBar.style.width = percentage + "%";
+  progressBar.textContent = percentage + "%";
+  progressText.textContent = `Processing ${current} of ${total} URLs (${percentage}%)`;
+}
+
+function hideProgress() {
+  document.getElementById("progressContainer").style.display = "none";
+}
+
+async function handleStart() {
+  if (!inputUrls.length) {
+    showStatus("No URLs loaded. Please check input.csv file.", "error");
+    return;
+  }
+
+  const startRow = parseInt(document.getElementById("startRow").value) || 1;
+  const endRow = parseInt(document.getElementById("endRow").value) || inputUrls.length;
+  const pagesCount = parseInt(document.getElementById("pagesInput").value) || 1;
+  
+  const checkedSuffixes = [];
+  let customSuffix = "";
+  
+  document.querySelectorAll('#suffixCheckboxes input[type="checkbox"]:checked').forEach(cb => {
+    if (cb.value === "custom") {
+      customSuffix = document.getElementById("customSuffixInput").value.trim();
+    } else {
+      checkedSuffixes.push(cb.value);
+    }
+  });
+  
+  const suffix = customSuffix || checkedSuffixes.join(" ");
+  const startIndex = Math.max(0, startRow - 1);
+  const endIndex = Math.min(inputUrls.length, endRow);
+  document.getElementById("startBtn").disabled = true;
+  document.getElementById("startBtn").textContent = "Processing...";
+  document.getElementById("pauseBtn").style.display = "block";
+  document.getElementById("pauseBtn").disabled = false;
+  document.getElementById("downloadBtn").style.display = "none";
+  showStatus("Extraction in progress...", "info");
+  chrome.runtime.sendMessage({
+    action: "startExtraction",
+    config: {
+      startIndex,
+      endIndex,
+      suffix,
+      pagesCount,
+      batchSize,
+      inputUrls
+    }
+  }, (response) => {
+    if (!response.success) {
+      showStatus(response.message, "error");
+      document.getElementById("startBtn").disabled = false;
+      document.getElementById("startBtn").textContent = "Start";
+    }
+  });
+}
+
+function handlePause() {
+  chrome.runtime.sendMessage({ action: "pauseExtraction" }, () => {
+    document.getElementById("pauseBtn").disabled = true;
+    document.getElementById("downloadBtn").style.display = "block";
+  });
+}
+
+function handleDownloadPartial() {
+  chrome.runtime.sendMessage({ action: "downloadAllData" }, (response) => {
+    if (response && response.success && response.data) {
+      const csvData = generateCsvDataInPopup(response.data);
+      const now = new Date();
+      const dateTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}-${String(now.getMinutes()).padStart(2, "0")}-${String(now.getSeconds()).padStart(2, "0")}`;
+      
+      const blob = new Blob([csvData], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      
+      chrome.downloads.download({
+        url: url,
+        filename: `SERP_Data/All_Data_${dateTime}.csv`,
+        saveAs: false,
+        conflictAction: "uniquify",
+      }, (downloadId) => {
+        if (chrome.runtime.lastError) {
+          console.error("Download error:", chrome.runtime.lastError);
+          showStatus("❌ Download failed!", "error");
+        } else {
+          showStatus("📥 All data downloaded successfully!", "success");
+          chrome.runtime.sendMessage({ action: "clearData" });
+          setTimeout(() => {
+            document.getElementById("progressContainer").style.display = "none";
+            document.getElementById("status").style.display = "none";
+          }, 3000);
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      });
+    } else {
+      showStatus("❌ No data available to download!", "error");
+    }
+  });
+}
+
+function handleClear() {
+  chrome.runtime.sendMessage({ action: "clearData" }, (response) => {
+    if (response.success) {
+      currentState = null;
+      document.getElementById("progressContainer").style.display = "none";
+      document.getElementById("startBtn").disabled = false;
+      document.getElementById("startBtn").textContent = "Start";
+      document.getElementById("pauseBtn").style.display = "none";
+      document.getElementById("downloadBtn").style.display = "none";
+      document.getElementById("status").style.display = "none";
+      document.getElementById("startRow").value = "1";
+      document.getElementById("endRow").value = "";
+      document.getElementById("pagesInput").value = "1";
+      showStatus("✨ Data cleared successfully!", "success");
+      setTimeout(() => { document.getElementById("status").style.display = "none"; }, 2000);
+    }
+  });
+}
+
+function downloadCsvDirectly(csvData, batchNum, dateTime) {
+  const blob = new Blob([csvData], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  chrome.downloads.download({
+    url: url,
+    filename: `SERP_Data/Batch_${batchNum}_${dateTime}.csv`,
+    saveAs: false,
+    conflictAction: "uniquify",
+  }, (downloadId) => {
+    if (chrome.runtime.lastError) {
+      console.error("Download error:", chrome.runtime.lastError);
+    } else {
+      console.log(`Batch ${batchNum} downloaded successfully`);
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}
+
+function generateCsvDataInPopup(results) {
+  let csv = "Keyword,Search Query,AI_Overview,AI_Overview_Sites,FAQ_Question,FAQ_Answer,People_Also_Search_For,Search_Suggestions,Result_Title,Result_URL,Result_Description\n";
+  results.forEach((data) => {
+    const maxRows = Math.max(1, data.faqs.length, data.organicResults.length);
+    for (let i = 0; i < maxRows; i++) {
+      const row = [];
+      row.push(i === 0 ? `"${data.keyword}"` : '');
+      row.push(i === 0 ? `"${data.searchQuery}"` : '');
+      row.push(i === 0 ? `"${(data.aiOverview || '').replace(/"/g, '""')}"` : '');
+      row.push(i === 0 ? `"${(data.aiOverviewSites || '').replace(/"/g, '""')}"` : '');
+      row.push(data.faqs[i] ? `"${data.faqs[i].question.replace(/"/g, '""')}"` : '');
+      row.push(data.faqs[i] ? `"${data.faqs[i].answer.replace(/"/g, '""')}"` : '');
+      row.push(i === 0 ? `"${data.peopleAlsoSearchFor.join(', ').replace(/"/g, '""')}"` : '');
+      row.push(i === 0 ? `"${data.searchSuggestions.join(', ').replace(/"/g, '""')}"` : '');
+      row.push(data.organicResults[i] ? `"${data.organicResults[i].title.replace(/"/g, '""')}"` : '');
+      row.push(data.organicResults[i] ? `"${data.organicResults[i].url}"` : '');
+      row.push(data.organicResults[i] ? `"${data.organicResults[i].description.replace(/"/g, '""')}"` : '');
+      csv += row.join(',') + '\n';
+    }
+  });
+  return csv;
+}
+
+async function getSerpData(keyword, prefix, suffix, pagesCount) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      { action: "extractSerpData", keyword, prefix, suffix, pagesCount },
+      (response) => {
+        if (response && response.success) {
+          resolve(response.data);
+        } else {
+          resolve({
+            keyword,
+            searchQuery: `${prefix} ${keyword} ${suffix}`.trim(),
+            aiOverview: "",
+            aiOverviewSites: "",
+            faqs: [],
+            organicResults: [],
+            peopleAlsoSearchFor: [],
+            searchSuggestions: []
+          });
+        }
+      }
+    );
+  });
+}
+
+function handleSuffixChange() {
+  const dropdown = document.getElementById("suffixDropdown");
+  const customInput = document.getElementById("customSuffixInput");
+  const checkboxContainer = document.getElementById("suffixCheckboxes");
+  
+  if (dropdown.value === "custom") {
+    customInput.style.display = "block";
+    checkboxContainer.style.display = "none";
+  } else {
+    customInput.style.display = "none";
+    checkboxContainer.style.display = "flex";
+  }
+}
+
+=====================
+
+File Name : manifest.json
+
+{
+  "manifest_version": 3,
+  "name": "Competitor URL Extractor",
+  "version": "1.0",
+  "description": "Extract competitor URLs from Google search results in batches",
+  "permissions": ["activeTab", "storage", "downloads", "tabs", "scripting"],
+  "host_permissions": [
+    "https://www.google.com/*",
+    "https://www.google.co.uk/*",
+    "https://www.google.ca/*",
+    "https://www.google.com.au/*",
+    "https://www.google.de/*",
+    "https://www.google.fr/*",
+    "https://www.google.co.jp/*",
+    "https://www.google.co.in/*",
+    "https://www.google.com.br/*",
+    "https://www.google.cn/*",
+    "https://www.google.es/*",
+    "https://www.google.it/*",
+    "https://www.google.com.mx/*",
+    "https://www.google.ru/*",
+    "https://www.google.co.kr/*",
+    "https://www.google.nl/*",
+    "https://www.google.se/*",
+    "https://www.google.no/*",
+    "https://www.google.dk/*",
+    "https://www.google.fi/*",
+    "https://www.google.ch/*",
+    "https://www.google.at/*",
+    "https://www.google.be/*",
+    "https://www.google.pl/*",
+    "https://www.google.com.tr/*",
+    "https://www.google.co.za/*",
+    "https://www.google.com.ar/*",
+    "https://www.google.cl/*",
+    "https://www.google.com.co/*",
+    "https://www.google.com.pe/*",
+    "https://www.google.co.ve/*",
+    "https://www.google.co.nz/*",
+    "https://www.google.ie/*",
+    "https://www.google.pt/*",
+    "https://www.google.gr/*",
+    "https://www.google.cz/*",
+    "https://www.google.hu/*",
+    "https://www.google.ro/*",
+    "https://www.google.bg/*",
+    "https://www.google.hr/*",
+    "https://www.google.si/*",
+    "https://www.google.sk/*",
+    "https://www.google.ee/*",
+    "https://www.google.lv/*",
+    "https://www.google.lt/*",
+    "https://www.google.lu/*",
+    "https://www.google.is/*",
+    "https://www.google.com.mt/*",
+    "https://www.google.com.cy/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.google.com/search*",
+        "https://www.google.co.uk/search*",
+        "https://www.google.ca/search*",
+        "https://www.google.com.au/search*",
+        "https://www.google.de/search*",
+        "https://www.google.fr/search*",
+        "https://www.google.co.jp/search*",
+        "https://www.google.co.in/search*",
+        "https://www.google.com.br/search*",
+        "https://www.google.cn/search*",
+        "https://www.google.es/search*",
+        "https://www.google.it/search*",
+        "https://www.google.com.mx/search*",
+        "https://www.google.ru/search*",
+        "https://www.google.co.kr/search*",
+        "https://www.google.nl/search*",
+        "https://www.google.se/search*",
+        "https://www.google.no/search*",
+        "https://www.google.dk/search*",
+        "https://www.google.fi/search*",
+        "https://www.google.ch/search*",
+        "https://www.google.at/search*",
+        "https://www.google.be/search*",
+        "https://www.google.pl/search*",
+        "https://www.google.com.tr/search*",
+        "https://www.google.co.za/search*",
+        "https://www.google.com.ar/search*",
+        "https://www.google.cl/search*",
+        "https://www.google.com.co/search*",
+        "https://www.google.com.pe/search*",
+        "https://www.google.co.ve/search*",
+        "https://www.google.co.nz/search*",
+        "https://www.google.ie/search*",
+        "https://www.google.pt/search*",
+        "https://www.google.gr/search*",
+        "https://www.google.cz/search*",
+        "https://www.google.hu/search*",
+        "https://www.google.ro/search*",
+        "https://www.google.bg/search*",
+        "https://www.google.hr/search*",
+        "https://www.google.si/search*",
+        "https://www.google.sk/search*",
+        "https://www.google.ee/search*",
+        "https://www.google.lv/search*",
+        "https://www.google.lt/search*",
+        "https://www.google.lu/search*",
+        "https://www.google.is/search*",
+        "https://www.google.com.mt/search*",
+        "https://www.google.com.cy/search*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false,
+      "match_about_blank": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["input.csv"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
+
+
+=====================
+

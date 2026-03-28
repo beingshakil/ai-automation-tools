@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Validator - Visual Installation Guide</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .step-container {
+            padding: 40px;
+        }
+
+        .step {
+            margin-bottom: 40px;
+            padding: 30px;
+            background: #f7fafc;
+            border-radius: 12px;
+            border-left: 5px solid #667eea;
+        }
+
+        .step-number {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 50px;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .step h2 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            font-size: 24px;
+        }
+
+        .step p {
+            color: #4a5568;
+            line-height: 1.8;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+
+        .code-block {
+            background: #2d3748;
+            color: #48bb78;
+            padding: 15px 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            margin: 15px 0;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .path-block {
+            background: #edf2f7;
+            padding: 15px 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            margin: 15px 0;
+            color: #2d3748;
+            border: 2px dashed #cbd5e0;
+        }
+
+        .warning {
+            background: #fff5f5;
+            border-left: 5px solid #f56565;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .warning strong {
+            color: #c53030;
+        }
+
+        .success {
+            background: #f0fff4;
+            border-left: 5px solid #48bb78;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .success strong {
+            color: #2f855a;
+        }
+
+        .checklist {
+            list-style: none;
+            margin: 15px 0;
+        }
+
+        .checklist li {
+            padding: 10px 0;
+            padding-left: 35px;
+            position: relative;
+        }
+
+        .checklist li:before {
+            content: '✓';
+            position: absolute;
+            left: 0;
+            color: #48bb78;
+            font-weight: bold;
+            font-size: 20px;
+        }
+
+        .example-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .example-table th {
+            background: #667eea;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .example-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .status-valid {
+            color: #48bb78;
+            font-weight: bold;
+        }
+
+        .status-invalid {
+            color: #f56565;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 URL Validator Extension</h1>
+            <p>Complete Installation & Usage Guide</p>
+        </div>
+
+        <div class="step-container">
+            <!-- STEP 1 -->
+            <div class="step">
+                <div class="step-number">1</div>
+                <h2>Open Chrome Extensions Page</h2>
+                <p>Open Google Chrome browser and type the following in your address bar:</p>
+                <div class="code-block">chrome://extensions/</div>
+                <p>Press <strong>Enter</strong> to navigate to the extensions management page.</p>
+            </div>
+
+            <!-- STEP 2 -->
+            <div class="step">
+                <div class="step-number">2</div>
+                <h2>Enable Developer Mode</h2>
+                <p>Look for a toggle switch labeled <strong>"Developer mode"</strong> in the top-right corner of the
+                    page.</p>
+                <p>Click it to turn it <strong>ON</strong>. The toggle should turn blue/purple.</p>
+                <div class="success">
+                    <strong>✓ Success:</strong> You'll see additional buttons appear (Load unpacked, Pack extension,
+                    Update)
+                </div>
+            </div>
+
+            <!-- STEP 3 -->
+            <div class="step">
+                <div class="step-number">3</div>
+                <h2>Load the Extension</h2>
+                <p>Click the <strong>"Load unpacked"</strong> button that appeared after enabling Developer mode.</p>
+                <p>A file browser will open. Navigate to and select this folder:</p>
+                <div class="path-block">D:\Valid page\url-validator-extension</div>
+                <p>Click <strong>"Select Folder"</strong> to load the extension.</p>
+                <div class="success">
+                    <strong>✓ Success:</strong> You'll see "URL Validator" appear in your extensions list with a purple
+                    "V" icon!
+                </div>
+            </div>
+
+            <!-- STEP 4 -->
+            <div class="step">
+                <div class="step-number">4</div>
+                <h2>Prepare Your Excel File</h2>
+                <p>Make sure your <strong>Input.xlsx</strong> file has URLs in the <strong>first column</strong>:</p>
+
+                <table class="example-table">
+                    <thead>
+                        <tr>
+                            <th>Column A (URLs)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>https://ihadis.com/prayer/prayers-times-in-mississauga</td>
+                        </tr>
+                        <tr>
+                            <td>https://ihadis.com/prayer/prayer-time-in-dammam</td>
+                        </tr>
+                        <tr>
+                            <td>https://ihadis.com/prayer/prayer-timing-in-mississauga</td>
+                        </tr>
+                        <tr>
+                            <td>https://ihadis.com/prayer/prayers-time-doha</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="warning">
+                    <strong>⚠ Important:</strong> All URLs must start with http:// or https://
+                </div>
+            </div>
+
+            <!-- STEP 5 -->
+            <div class="step">
+                <div class="step-number">5</div>
+                <h2>Use the Extension</h2>
+                <p>Click the extension icon (purple "V") in your Chrome toolbar.</p>
+                <p>A popup will open. Follow these steps:</p>
+                <ul class="checklist">
+                    <li>Click "Choose Excel File" and select your Input.xlsx</li>
+                    <li>The extension will show how many URLs it found</li>
+                    <li>(Optional) Adjust delay between URLs (3-5 seconds recommended)</li>
+                    <li>(Optional) Adjust page timeout (10-15 seconds recommended)</li>
+                    <li>Click "Start Validation" button</li>
+                    <li>Watch the progress bar as it checks each URL</li>
+                    <li>Wait for completion (don't close the popup!)</li>
+                </ul>
+            </div>
+
+            <!-- STEP 6 -->
+            <div class="step">
+                <div class="step-number">6</div>
+                <h2>Download Results</h2>
+                <p>When validation is complete, click <strong>"Download Results CSV"</strong>.</p>
+                <p>You'll get a CSV file with this format:</p>
+
+                <table class="example-table">
+                    <thead>
+                        <tr>
+                            <th>URL</th>
+                            <th>Last crawled</th>
+                            <th>Validity</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>https://ihadis.com/prayer/prayers-times-in-mississauga</td>
+                            <td>2025-11-27</td>
+                            <td class="status-invalid">404</td>
+                        </tr>
+                        <tr>
+                            <td>https://ihadis.com/prayer/prayer-time-in-dammam</td>
+                            <td>2025-11-26</td>
+                            <td class="status-valid">valid</td>
+                        </tr>
+                        <tr>
+                            <td>https://ihadis.com/prayer/prayer-timing-in-mississauga</td>
+                            <td>2025-11-25</td>
+                            <td class="status-invalid">404</td>
+                        </tr>
+                        <tr>
+                            <td>https://ihadis.com/prayer/prayers-time-doha</td>
+                            <td>2025-11-25</td>
+                            <td class="status-valid">valid</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="success">
+                    <strong>✓ Done!</strong> Your CSV file is ready to use. Open it in Excel or any spreadsheet
+                    application.
+                </div>
+            </div>
+
+            <!-- UNDERSTANDING RESULTS -->
+            <div class="step">
+                <div class="step-number">ℹ</div>
+                <h2>Understanding the Results</h2>
+                <p><strong class="status-valid">valid</strong> - Page loaded successfully ✓</p>
+                <p><strong class="status-invalid">404</strong> - Page not found (broken link) ✗</p>
+                <p><strong>Timeout</strong> - Page took too long to load</p>
+                <p><strong>Error</strong> - Network error or other issue</p>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

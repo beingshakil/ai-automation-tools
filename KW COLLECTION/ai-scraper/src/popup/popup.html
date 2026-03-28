@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Web Scraper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <h1 class="header-title">AI Web Scraper</h1>
+        <span class="header-version">2.0 - Sat Feb 01, 2026</span>
+      </div>
+      <div class="header-right">
+        <span class="platform-badge" id="platformBadge">Not detected</span>
+      </div>
+    </header>
+
+    <!-- Tab Navigation -->
+    <nav class="tabs-nav">
+      <button class="tab-btn active" data-tab="home">Processing</button>
+      <button class="tab-btn" data-tab="settings">Config</button>
+    </nav>
+
+    <!-- Processing Tab Content -->
+    <div class="tab-content active" data-tab="home">
+      <div class="tab-scroll-content">
+
+      <!-- Status Card -->
+      <div class="card status-section">
+        <div class="status-message">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Click Run to start</span>
+        </div>
+        <div class="progress-section">
+          <div class="progress-track">
+            <div id="progressBar" class="progress-bar" style="width: 0%"></div>
+          </div>
+          <span id="progressText" class="progress-count">0/0</span>
+        </div>
+      </div>
+
+      <!-- Stats Card - Horizontal with Dividers -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-processing">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v4"/><path d="M12 18v4"/><path d="m4.93 4.93 2.83 2.83"/><path d="m16.24 16.24 2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="m4.93 19.07 2.83-2.83"/><path d="m16.24 7.76 2.83-2.83"/>
+            </svg>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">PROCESSED</div>
+            <div class="stat-value" id="processedCount">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-collected">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">COLLECTED</div>
+            <div class="stat-value stat-value-success" id="collectedCount">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-total">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+            </svg>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">TOTAL</div>
+            <div class="stat-value" id="totalCount">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-failed">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+            </svg>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">FAILED</div>
+            <div class="stat-value stat-value-danger" id="failedCount">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Time Stats Row -->
+      <div class="time-stats" id="timeStatsSection" style="display: none;">
+        <div class="time-stat-item">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span class="time-stat-label">Total</span>
+          <span class="time-stat-value" id="totalTime">--</span>
+        </div>
+        <div class="time-stat-divider"></div>
+        <div class="time-stat-item">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 2h4"/><path d="M12 14v-4"/><circle cx="12" cy="14" r="8"/>
+          </svg>
+          <span class="time-stat-label">Avg/Prompt</span>
+          <span class="time-stat-value" id="avgTime">--</span>
+        </div>
+      </div>
+
+      <!-- Claude Usage Stats (shown only on Claude) -->
+      <div id="usageSection" class="usage-section hidden">
+        <div class="usage-header">
+          <span class="section-label">CLAUDE USAGE</span>
+          <button id="refreshUsageBtn" class="usage-refresh-btn" type="button" title="Refresh usage">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+          </button>
+        </div>
+        <div id="usageContent" class="usage-bars"></div>
+        <div id="usageLoading" class="usage-loading hidden">
+          <span class="usage-spinner"></span>
+          <span>Loading usage data...</span>
+        </div>
+        <div id="usageError" class="usage-error hidden"></div>
+        <div id="usageLastUpdated" class="usage-footer hidden"></div>
+      </div>
+
+      <!-- Data Source -->
+      <section class="data-source-section">
+        <div class="section-label">DATA SOURCE</div>
+        <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls" hidden>
+
+        <!-- Upload Area (shown when no file) -->
+        <div id="uploadArea" class="file-upload-area">
+          <div class="upload-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <p class="upload-text"><strong>Click to upload</strong> or drag and drop</p>
+          <p class="upload-hint">CSV, TXT, XLS, XLSX files supported</p>
+        </div>
+
+        <!-- File Info Card (shown when file uploaded) -->
+        <div id="fileInfoCard" class="file-info-card hidden">
+          <div class="file-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          </div>
+          <div class="file-details">
+            <div id="fileName" class="file-name">filename.xlsx</div>
+            <div id="keywordCount" class="file-rows">0 rows uploaded</div>
+          </div>
+          <button id="removeFileBtn" class="remove-file-btn" type="button">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Column Selection -->
+      <section id="columnConfig" class="column-section hidden">
+        <div class="section-header">
+          <span class="section-label">SELECT COLUMNS TO SEND</span>
+          <button id="selectAllBtn" class="select-all-btn" type="button">Select All</button>
+        </div>
+        <div id="columnCheckboxList" class="column-checkbox-list"></div>
+        <div class="column-options">
+          <label class="column-option-item">
+            <input type="checkbox" id="includeHeaderNames">
+            <span>Include header names in input</span>
+          </label>
+          <label class="column-option-item">
+            <input type="checkbox" id="newLineSeparatedInput">
+            <span>Separate fields by new line</span>
+          </label>
+        </div>
+        <div id="columnPreview" class="column-preview"></div>
+      </section>
+
+      <!-- Row Range Selection -->
+      <section id="rangeSection" class="range-section hidden">
+        <div class="section-label">ROW RANGE</div>
+        <div class="range-inputs">
+          <div class="range-input-group">
+            <label for="startRow">Start Row</label>
+            <input type="number" id="startRow" value="2" min="2">
+          </div>
+          <span class="range-separator">to</span>
+          <div class="range-input-group">
+            <label for="endRow">End Row</label>
+            <input type="number" id="endRow" min="2" placeholder="All">
+          </div>
+        </div>
+      </section>
+
+      <!-- Storage Actions -->
+      <div class="home-footer">
+        <button id="clearBtn" class="btn btn-outline-secondary">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="m19 6-.867 12.142A2 2 0 0 1 16.138 20H7.862a2 2 0 0 1-1.995-1.858L5 6"/>
+            <path d="M10 11v6"/>
+            <path d="M14 11v6"/>
+            <path d="m15 6-.727-2.18a1 1 0 0 0-.95-.82h-2.646a1 1 0 0 0-.949.82L9 6"/>
+          </svg>
+          Clear Data
+        </button>
+        <button id="resetAllBtn" class="btn btn-outline-danger">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"/>
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            <path d="m3 6 2 14c0 1 1 2 2 2h10c1 0 2-1 2-2l2-14"/>
+            <line x1="10" y1="11" x2="10" y2="17"/>
+            <line x1="14" y1="11" x2="14" y2="17"/>
+          </svg>
+          Reset All
+        </button>
+      </div>
+
+      </div><!-- End tab-scroll-content -->
+
+      <!-- Control Buttons (Sticky) -->
+      <section class="controls">
+        <button id="startBtn" class="btn btn-run" disabled>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          <span>Run</span>
+        </button>
+        <button id="stopBtn" class="btn btn-danger" disabled>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <rect x="4" y="4" width="16" height="16" rx="2"/>
+          </svg>
+          <span>Stop</span>
+        </button>
+        <button id="exportBtn" class="btn btn-secondary" disabled>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Data</span>
+        </button>
+        <button id="downloadFailedBtn" class="btn btn-failed hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Failed</span>
+        </button>
+      </section>
+
+    </div><!-- End Processing Tab -->
+
+    <!-- Config Tab Content -->
+    <div class="tab-content" data-tab="settings">
+      <div class="tab-scroll-content">
+
+      <!-- Presets Section -->
+      <section class="presets-section">
+        <div class="presets-header">
+          <div class="presets-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+              <line x1="3" y1="9" x2="21" y2="9"/>
+              <line x1="9" y1="21" x2="9" y2="9"/>
+            </svg>
+          </div>
+          <span>Presets</span>
+        </div>
+        <div class="presets-controls">
+          <select id="presetSelect">
+            <option value="default">Default</option>
+          </select>
+          <button id="savePresetBtn" class="preset-btn preset-btn-add" type="button">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </button>
+          <button id="deletePresetBtn" class="preset-btn preset-btn-delete" type="button" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18"/>
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Collapsible Sections -->
+      <div class="config-sections">
+
+        <!-- Processing Section -->
+        <div class="config-section" data-section="processing">
+          <button class="config-section-header" type="button">
+            <div class="config-section-title">
+              <div class="config-section-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="20" x2="18" y2="10"/>
+                  <line x1="12" y1="20" x2="12" y2="4"/>
+                  <line x1="6" y1="20" x2="6" y2="14"/>
+                </svg>
+              </div>
+              <span>Processing</span>
+            </div>
+            <svg class="config-section-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+          <div class="config-section-content">
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>Batch Size</span>
+                <span>Keywords per batch</span>
+              </div>
+              <input type="number" id="batchSize" value="50" min="1" max="500">
+            </div>
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>Prompts per Chat</span>
+                <span>Before new session</span>
+              </div>
+              <input type="number" id="promptsPerChat" value="10" min="1" max="50">
+            </div>
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>Delay (ms)</span>
+                <span>Between prompts</span>
+              </div>
+              <input type="number" id="delayBetweenPrompts" value="1000" min="500" max="10000">
+            </div>
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>Max Retries</span>
+                <span>On failure</span>
+              </div>
+              <input type="number" id="maxRetries" value="3" min="0" max="10">
+            </div>
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>Repetition</span>
+                <span>Repeat each input N times</span>
+              </div>
+              <input type="number" id="repetition" value="1" min="1" max="100">
+            </div>
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>Batch Output</span>
+                <span>How batch results are stored</span>
+              </div>
+              <select id="batchOutputMode">
+                <option value="per-keyword">Per Keyword (split response)</option>
+                <option value="unified">Unified (single output)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Email Accounts Section -->
+        <div class="config-section" data-section="email">
+          <button class="config-section-header" type="button">
+            <div class="config-section-title">
+              <div class="config-section-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                  <polyline points="22,6 12,13 2,6"/>
+                </svg>
+              </div>
+              <span>Email Accounts</span>
+            </div>
+            <svg class="config-section-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+          <div class="config-section-content">
+            <p class="config-placeholder">Email account settings will appear here</p>
+          </div>
+        </div>
+
+        <!-- AI Configuration Section -->
+        <div class="config-section" data-section="ai">
+          <button class="config-section-header" type="button">
+            <div class="config-section-title">
+              <div class="config-section-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4z"/>
+                  <path d="M16 14H8a4 4 0 0 0-4 4v2h16v-2a4 4 0 0 0-4-4z"/>
+                </svg>
+              </div>
+              <span>AI Configuration</span>
+            </div>
+            <svg class="config-section-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+          <div class="config-section-content">
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>Output Format</span>
+                <span>Expected AI response format</span>
+              </div>
+              <select id="expectedOutputFormat">
+                <option value="auto">Auto (Let AI decide)</option>
+                <option value="table">Markdown Table</option>
+                <option value="json">JSON Code Block</option>
+                <option value="list">Markdown List</option>
+                <option value="paragraph">Plain Text</option>
+              </select>
+            </div>
+            <div class="setting-group checkbox">
+              <div class="setting-label">
+                <span>Append Format Instructions</span>
+                <span>Add output format rules to system prompt</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="appendFormatInstructions" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-group checkbox">
+              <div class="setting-label">
+                <span>Validate Response</span>
+                <span>Check for "OK" or code block before sending data</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="validateResponseBeforeData">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>AI Model</span>
+                <span>Select model before collection</span>
+              </div>
+              <select id="selectedModel">
+                <option value="">Default (don't change)</option>
+                <optgroup label="Main Models">
+                  <option value="Opus 4.6">Opus 4.6</option>
+                  <option value="Sonnet 4.6">Sonnet 4.6</option>
+                  <option value="Haiku 4.5">Haiku 4.5</option>
+                </optgroup>
+                <optgroup label="More Models">
+                  <option value="Opus 4.5">Opus 4.5</option>
+                  <option value="Opus 3">Opus 3</option>
+                  <option value="Sonnet 4.5">Sonnet 4.5</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="setting-group checkbox">
+              <div class="setting-label">
+                <span>Extended Thinking</span>
+                <span>Enable extended thinking mode</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="extendedThinkingEnabled">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-group checkbox">
+              <div class="setting-label">
+                <span>Usage Limit</span>
+                <span>Stop collection at usage threshold</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="usageLimitEnabled">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div id="usageLimitSettings" class="usage-limit-sub-settings hidden">
+              <div class="setting-group">
+                <div class="setting-label">
+                  <span>Threshold (%)</span>
+                  <span>Stop when usage reaches this %</span>
+                </div>
+                <input type="number" id="usageLimitPercent" value="80" min="1" max="100">
+              </div>
+              <div class="setting-group">
+                <div class="setting-label">
+                  <span>Monitor</span>
+                  <span>Which usage metric to watch</span>
+                </div>
+                <select id="usageLimitMetric">
+                  <option value="session">Session Usage</option>
+                  <option value="weekly">Weekly Usage</option>
+                </select>
+              </div>
+              <div class="setting-group checkbox">
+                <div class="setting-label">
+                  <span>Auto-resume (Cooldown)</span>
+                  <span>Wait for reset and resume automatically</span>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="usageLimitCooldownEnabled" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- System Prompt Section -->
+        <div class="config-section" data-section="prompt">
+          <button class="config-section-header" type="button">
+            <div class="config-section-title">
+              <div class="config-section-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+              </div>
+              <span>System Prompt</span>
+            </div>
+            <svg class="config-section-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+          <div class="config-section-content">
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>System Instruction</span>
+                <span>Sent at chat start</span>
+              </div>
+              <div class="prompt-controls">
+                <select id="systemInstructionSelect">
+                  <option value="">None</option>
+                </select>
+                <button id="addPromptBtn" class="prompt-action-btn prompt-btn-add" type="button" title="Create new prompt">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                </button>
+                <button id="editPromptBtn" class="prompt-action-btn prompt-btn-edit" type="button" title="Edit prompt" disabled>
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+                  </svg>
+                </button>
+                <button id="deletePromptBtn" class="prompt-action-btn prompt-btn-delete" type="button" title="Delete prompt" disabled>
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 6h18"/>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Prompt Form (hidden by default) -->
+            <div id="promptFormContainer" class="prompt-form-container hidden">
+              <div class="prompt-form">
+                <div class="prompt-form-field">
+                  <label for="promptNameInput">Name</label>
+                  <input type="text" id="promptNameInput" placeholder="Enter prompt name" maxlength="100">
+                </div>
+                <div class="prompt-form-field">
+                  <label for="promptDescriptionInput">Prompt Text</label>
+                  <textarea id="promptDescriptionInput" rows="6" placeholder="Enter the system prompt text..."></textarea>
+                </div>
+                <div class="prompt-form-actions">
+                  <button id="cancelPromptBtn" class="btn btn-secondary" type="button">Cancel</button>
+                  <button id="savePromptBtn" class="btn btn-primary" type="button">Save Prompt</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-group checkbox">
+              <div class="setting-label">
+                <span>Add to every input</span>
+                <span>Prepend instruction to each keyword</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="prependInstructionCheckbox">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Options Section -->
+        <div class="config-section" data-section="options">
+          <button class="config-section-header" type="button">
+            <div class="config-section-title">
+              <div class="config-section-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+              </div>
+              <span>Options</span>
+            </div>
+            <svg class="config-section-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+          <div class="config-section-content">
+            <div class="setting-group checkbox">
+              <div class="setting-label">
+                <span>Auto-scroll</span>
+                <span>Scroll page during AI generation</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="autoScrollDuringGeneration" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-group checkbox">
+              <div class="setting-label">
+                <span>Auto-download</span>
+                <span>On completion</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="autoDownload" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-group">
+              <div class="setting-label">
+                <span>Export Format</span>
+                <span>Default export type</span>
+              </div>
+              <select id="exportFormat">
+                <option value="csv">CSV Format</option>
+                <option value="xlsx">Excel (.xlsx)</option>
+                <option value="both">Both Formats</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- End Config Sections -->
+
+      </div><!-- End tab-scroll-content -->
+
+      <!-- Save Button (Sticky) -->
+      <div class="config-footer">
+        <button id="saveSettings" class="btn btn-primary btn-save">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        Save Settings
+        </button>
+      </div><!-- End config-footer -->
+
+    </div><!-- End Config Tab -->
+
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

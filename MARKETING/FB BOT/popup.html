@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>FB Group Poster</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="xlsx.full.min.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>FB Group Poster</h1>
+        <button id="openOptionsBtn" class="open-options-btn" title="Open Full View">
+          &#8599;
+        </button>
+      </div>
+
+      <!-- File Upload - Always visible at top -->
+      <div class="upload-section">
+        <label for="fileInput" class="file-label">
+          <span class="upload-icon">📁</span>
+          <span class="upload-text">Select Excel File</span>
+          <input type="file" id="fileInput" accept=".xlsx,.xls" />
+        </label>
+        <div id="fileInfo" class="file-info hidden"></div>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="mode-switcher">
+        <button type="button" class="mode-btn active" data-mode="group">
+          <span class="mode-icon">👥</span>
+          <span>Groups</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="newsfeed">
+          <span class="mode-icon">📰</span>
+          <span>Newsfeed</span>
+        </button>
+      </div>
+
+      <!-- Settings Container -->
+      <div class="settings-container">
+        <!-- Batch Settings -->
+        <div class="settings-section">
+          <div class="setting-item">
+            <label for="batchSizeInput">Batch Size</label>
+            <input
+              type="number"
+              id="batchSizeInput"
+              min="1"
+              max="20"
+              value="5"
+            />
+          </div>
+          <!-- Cooldown disabled for now
+          <div class="setting-item">
+            <label for="cooldownInput">Cooldown (min)</label>
+            <input
+              type="number"
+              id="cooldownInput"
+              min="1"
+              max="180"
+              value="60"
+            />
+          </div>
+          -->
+        </div>
+
+        <!-- Row Range Filter (Group Mode Only) -->
+        <div id="rowRangeSection" class="settings-section row-range-section">
+          <div class="setting-item">
+            <label for="startRowInput">Start Row</label>
+            <input type="number" id="startRowInput" min="2" placeholder="2" />
+          </div>
+          <div class="setting-item">
+            <label for="endRowInput">End Row</label>
+            <input type="number" id="endRowInput" min="2" placeholder="All" />
+          </div>
+        </div>
+        <div id="rowRangeInfo" class="row-range-info hidden"></div>
+
+        <!-- Unified Action Section -->
+        <div class="action-section">
+          <h3 id="actionSectionTitle">Group Actions</h3>
+          <div class="action-options">
+            <label class="action-item" id="postActionItem">
+              <input type="checkbox" id="enablePostCheckbox" checked />
+              <span>Post</span>
+            </label>
+            <label class="action-item">
+              <input type="checkbox" id="enableLikeCheckbox" checked />
+              <span>Like</span>
+            </label>
+            <label class="action-item" id="commentActionItem">
+              <input type="checkbox" id="enableCommentCheckbox" />
+              <span>Comment</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Unified Liking Settings -->
+        <div id="likingSettingsSection" class="sub-settings-section">
+          <h3 id="likingSettingsTitle">Liking Settings</h3>
+          <div id="likingSettings" class="sub-settings">
+            <div class="setting-item">
+              <label for="minLikesInput">Min</label>
+              <input
+                type="number"
+                id="minLikesInput"
+                min="0"
+                max="50"
+                value="3"
+              />
+            </div>
+            <div class="setting-item">
+              <label for="maxLikesInput">Max</label>
+              <input
+                type="number"
+                id="maxLikesInput"
+                min="0"
+                max="50"
+                value="7"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Unified Comment Settings -->
+        <div id="commentingSettingsSection" class="sub-settings-section">
+          <h3>Comment Settings</h3>
+          <div id="commentingSettings" class="sub-settings disabled">
+            <div class="setting-item">
+              <label for="minCommentsInput">Min</label>
+              <input
+                type="number"
+                id="minCommentsInput"
+                min="0"
+                max="20"
+                value="2"
+              />
+            </div>
+            <div class="setting-item">
+              <label for="maxCommentsInput">Max</label>
+              <input
+                type="number"
+                id="maxCommentsInput"
+                min="0"
+                max="20"
+                value="5"
+              />
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Shared Settings (applies to both modes) -->
+      <div class="shared-settings-container">
+        <h3>Shared Settings</h3>
+        <div class="shared-options">
+          <label class="shared-option">
+            <input type="checkbox" id="randomizeSequenceCheckbox" checked />
+            <span>Randomize Sequence</span>
+          </label>
+          <label class="shared-option dry-run">
+            <input type="checkbox" id="dryRunCheckbox" />
+            <span>Dry Run Mode</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Control Buttons -->
+      <div class="button-group">
+        <button id="startBtn" class="btn btn-primary" disabled>Start</button>
+        <button id="stopBtn" class="btn btn-secondary hidden">Stop</button>
+      </div>
+
+      <!-- Status Message -->
+      <div id="statusMessage" class="status-message hidden"></div>
+
+      <!-- Progress Info -->
+      <div id="progressInfo" class="hidden progress-section">
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div id="progressCounter">0 / 0</div>
+        <div id="progressText"></div>
+        <div id="currentStatus"></div>
+      </div>
+    </div>
+
+    <script src="dist/popup.js" type="module"></script>
+  </body>
+</html>

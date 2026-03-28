@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Search Console Automation</title>
+    <style>
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: #e0e0e0;
+        border-radius: 3px;
+        transition: background 0.2s ease;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: #bdbdbd;
+      }
+
+      /* Firefox scrollbar */
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: #e0e0e0 transparent;
+      }
+
+      html {
+        height: 560px;
+      }
+
+      body {
+        width: 400px;
+        height: 560px;
+        margin: 0;
+        padding: 12px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        font-size: 14px;
+        background: #f8f9fa;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+      }
+
+      .header {
+        text-align: center;
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #e0e0e0;
+        flex-shrink: 0;
+      }
+
+      .header h1 {
+        margin: 0;
+        font-size: 16px;
+        color: #1a73e8;
+        font-weight: 500;
+      }
+
+      /* ── Main Navigation Tabs ── */
+      .main-tabs {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 10px;
+        background: #ebebeb;
+        padding: 4px;
+        border-radius: 8px;
+        flex-shrink: 0;
+      }
+
+      .main-tab-btn {
+        flex: 1;
+        padding: 6px 12px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: #5f6368;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .main-tab-btn.active {
+        background: white;
+        color: #1a73e8;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+      }
+
+      #main-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .main-tab-panel {
+        display: none;
+      }
+
+      .main-tab-panel.active {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .processing-card {
+        margin-bottom: 10px;
+        padding: 12px;
+        background: linear-gradient(135deg, #fff 0%, #f8f9fa 100%);
+        border-radius: 12px;
+        border: 2px solid #e0e0e0;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        flex-shrink: 0;
+      }
+
+      .processing-card.active {
+        border-color: #1a73e8;
+        box-shadow: 0 4px 16px rgba(26, 115, 232, 0.2);
+      }
+
+      .processing-card.quota-ended {
+        border-color: #f44336;
+        background: linear-gradient(135deg, #fff 0%, #ffebee 100%);
+      }
+
+      .progress-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 8px;
+      }
+
+      .progress-info {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .progress-label {
+        font-weight: 600;
+        font-size: 12px;
+        color: #202124;
+        margin-bottom: 2px;
+      }
+
+      .current-url {
+        font-size: 12px;
+        color: #5f6368;
+        margin-bottom: 4px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 250px;
+      }
+
+      .current-step {
+        font-size: 10px;
+        color: #9e9e9e;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .quota-display {
+        text-align: center;
+        min-width: 56px;
+      }
+
+      #quota-text {
+        font-size: 20px;
+        font-weight: 700;
+        color: #1a73e8;
+        display: block;
+        line-height: 1;
+      }
+
+      .quota-label {
+        font-size: 10px;
+        color: #9e9e9e;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-top: 2px;
+      }
+
+      .progress-container {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .progress-bar {
+        flex: 1;
+        height: 6px;
+        background: #e8eaed;
+        border-radius: 4px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #1a73e8, #4285f4);
+        border-radius: 4px;
+        transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+      }
+
+      .progress-fill::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(255, 255, 255, 0.3),
+          transparent
+        );
+        animation: shimmer 2s infinite;
+      }
+
+      .progress-percent {
+        font-size: 12px;
+        font-weight: 600;
+        color: #5f6368;
+        min-width: 35px;
+        text-align: right;
+      }
+
+      @keyframes shimmer {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(100%);
+        }
+      }
+
+      .controls {
+        text-align: center;
+        margin-bottom: 8px;
+        flex-shrink: 0;
+      }
+
+      .btn {
+        padding: 8px 20px;
+        border: none;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        min-width: 100px;
+      }
+
+      .btn:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+
+      .btn-primary {
+        background: #1a73e8;
+        color: white;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: #1557b0;
+      }
+
+      .btn-danger {
+        background: #ea4335;
+        color: white;
+      }
+
+      .btn-danger:hover:not(:disabled) {
+        background: #d33b2c;
+      }
+
+      .btn-secondary {
+        background: white;
+        color: #1a73e8;
+        border: 1px solid #1a73e8;
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background: #e8f0fe;
+      }
+
+      .btn-sm {
+        padding: 5px 12px;
+        font-size: 12px;
+        min-width: auto;
+      }
+
+      .url-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        border-radius: 6px;
+        overflow: hidden;
+        border: 1px solid #e0e0e0;
+      }
+
+      .url-table th {
+        background: #f8f9fa;
+        padding: 8px;
+        text-align: left;
+        font-size: 12px;
+        font-weight: 500;
+        color: #5f6368;
+        border-bottom: 1px solid #e0e0e0;
+      }
+
+      .url-table td {
+        padding: 6px 8px;
+        border-bottom: 1px solid #f0f0f0;
+        font-size: 12px;
+      }
+
+      .url-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      .url-table tr.current {
+        background: #e3f2fd;
+      }
+
+      .url-status-indicator {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+
+      .status-pending {
+        background: #9e9e9e;
+      }
+      .status-clearing {
+        background: #607d8b;
+      }
+      .status-typing {
+        background: #2196f3;
+      }
+      .status-searching {
+        background: #ff9800;
+      }
+      .status-loading {
+        background: #03a9f4;
+      }
+      .status-checking {
+        background: #009688;
+      }
+      .status-not-on-google {
+        background: #795548;
+      }
+      .status-waiting {
+        background: #673ab7;
+      }
+      .status-requesting {
+        background: #ff5722;
+      }
+      .status-confirming {
+        background: #8bc34a;
+      }
+      .status-quota-exceeded {
+        background: #e91e63;
+      }
+
+      .status-completed {
+        background: #4caf50;
+      }
+
+      .status-completed.result-fulfilled {
+        background: #4caf50;
+      }
+      .status-completed.result-rejected {
+        background: #f44336;
+      }
+      .status-completed.result-ignored {
+        background: #757575;
+      }
+
+      .status-default {
+        background: #028aac;
+      }
+
+      /* Default status style for any unknown statuses */
+      .url-status-indicator[class*="status-"]:not(.status-pending):not(
+          .status-clearing
+        ):not(.status-typing):not(.status-searching):not(.status-loading):not(
+          .status-checking
+        ):not(.status-not-on-google):not(.status-waiting):not(
+          .status-requesting
+        ):not(.status-confirming):not(.status-quota-exceeded):not(
+          .status-completed
+        ) {
+        background: #028aac;
+      }
+
+      .url-cell {
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .status-cell {
+        text-transform: capitalize;
+        color: #5f6368;
+      }
+
+      .warning {
+        background: #fff3cd;
+        border: 1px solid #ffeaa7;
+        color: #856404;
+        padding: 10px 12px;
+        border-radius: 6px;
+        margin-bottom: 10px;
+        font-size: 13px;
+        flex-shrink: 0;
+      }
+
+      .error {
+        background: #f8d7da;
+        border: 1px solid #f5c6cb;
+        color: #721c24;
+        padding: 10px 12px;
+        border-radius: 6px;
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
+
+      .success {
+        background: #d4edda;
+        border: 1px solid #c3e6cb;
+        color: #155724;
+        padding: 10px 12px;
+        border-radius: 6px;
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
+
+      .loading {
+        text-align: center;
+        padding: 16px;
+        color: #9e9e9e;
+      }
+
+      /* ── Data Source Card ── */
+      .data-source-card {
+        margin-bottom: 10px;
+        padding: 10px;
+        background: white;
+        border-radius: 12px;
+        border: 1px solid #e0e0e0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        flex-shrink: 0;
+      }
+
+      .ds-tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+
+      .ds-tab-btn {
+        flex: 1;
+        padding: 5px 10px;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        background: #f8f9fa;
+        color: #5f6368;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .ds-tab-btn.active {
+        background: #1a73e8;
+        border-color: #1a73e8;
+        color: white;
+      }
+
+      .ds-panel {
+        display: none;
+      }
+
+      .ds-panel.active {
+        display: block;
+      }
+
+      .ds-upload-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border: 1px dashed #1a73e8;
+        border-radius: 6px;
+        background: #f0f6ff;
+        color: #1a73e8;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.2s;
+        width: 100%;
+        justify-content: center;
+        box-sizing: border-box;
+      }
+
+      .ds-upload-btn:hover {
+        background: #e3f0ff;
+      }
+
+      .ds-file-info {
+        display: none;
+        margin-top: 6px;
+        padding: 5px 10px;
+        background: #e8f5e9;
+        border-radius: 6px;
+        font-size: 11px;
+        color: #2e7d32;
+        font-weight: 500;
+      }
+
+      .ds-col-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        color: #5f6368;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        margin: 8px 0 5px;
+      }
+
+      .column-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-bottom: 8px;
+      }
+
+      .column-list label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 10px;
+        border: 1px solid #e0e0e0;
+        border-radius: 20px;
+        font-size: 12px;
+        color: #3c4043;
+        cursor: pointer;
+        transition: all 0.15s;
+        background: #f8f9fa;
+      }
+
+      .column-list label:has(input:checked) {
+        background: #e8f0fe;
+        border-color: #1a73e8;
+        color: #1a73e8;
+        font-weight: 500;
+      }
+
+      .column-list input[type="radio"] {
+        accent-color: #1a73e8;
+        width: 12px;
+        height: 12px;
+      }
+
+      .ds-textarea {
+        width: 100%;
+        height: 80px;
+        padding: 7px 10px;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        font-size: 12px;
+        font-family: monospace;
+        resize: vertical;
+        box-sizing: border-box;
+        color: #3c4043;
+      }
+
+      .ds-textarea:focus {
+        outline: none;
+        border-color: #1a73e8;
+      }
+
+      .ds-load-btn {
+        margin-top: 7px;
+        width: 100%;
+        padding: 6px;
+        border: none;
+        border-radius: 6px;
+        background: #1a73e8;
+        color: white;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+
+      .ds-load-btn:hover:not(:disabled) {
+        background: #1557b0;
+      }
+
+      .ds-load-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .ds-btn-row {
+        display: flex;
+        gap: 6px;
+        margin-top: 7px;
+      }
+
+      .ds-btn-row .ds-load-btn {
+        margin-top: 0;
+        flex: 1;
+      }
+
+      .ds-clear-btn {
+        padding: 6px 12px;
+        border: 1px solid #ea4335;
+        border-radius: 6px;
+        background: white;
+        color: #ea4335;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+        white-space: nowrap;
+      }
+
+      .ds-clear-btn:hover {
+        background: #fce8e6;
+      }
+
+      .result-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 4px;
+        vertical-align: middle;
+        flex-shrink: 0;
+      }
+
+      #ds-column-section {
+        display: none;
+      }
+
+      .spinner {
+        width: 18px;
+        height: 18px;
+        border: 2px solid #f3f3f3;
+        border-top: 2px solid #1a73e8;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        display: inline-block;
+        margin-right: 8px;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      #message-area {
+        flex-shrink: 0;
+      }
+
+      #url-table-section {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      #url-table-body-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        min-height: 0;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+      }
+
+      /* ── History Tab ── */
+      .history-summary {
+        display: none;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 8px 10px;
+        background: white;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        font-size: 12px;
+        color: #3c4043;
+        flex-shrink: 0;
+      }
+
+      .history-actions {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 8px;
+        flex-shrink: 0;
+      }
+
+      .history-actions .btn-danger {
+        margin-left: auto;
+      }
+
+      .history-table-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        min-height: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Search Console Automation</h1>
+    </div>
+
+    <div id="not-search-console" class="warning" style="display: none">
+      ⚠️ Please navigate to Google Search Console to use this extension.
+    </div>
+
+    <div id="main-content" style="display: none">
+      <!-- Main Navigation Tabs -->
+      <div class="main-tabs">
+        <button class="main-tab-btn active" data-main-tab="processing">Processing</button>
+        <button class="main-tab-btn" data-main-tab="history">History</button>
+      </div>
+
+      <!-- ═══════════ PROCESSING TAB ═══════════ -->
+      <div id="processing-panel" class="main-tab-panel active">
+        <!-- Processing Card -->
+        <div id="processing-card" class="processing-card">
+          <div class="progress-header">
+            <div class="progress-info">
+              <div class="progress-label">Processing URL:</div>
+              <div id="current-url" class="current-url">Ready to Start</div>
+              <div id="current-step" class="current-step">IDLE</div>
+            </div>
+            <div class="quota-display">
+              <span id="quota-text">0/10</span>
+              <div class="quota-label">Quota</div>
+            </div>
+          </div>
+          <div class="progress-container">
+            <div id="progress-bar" class="progress-bar">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <div id="progress-percent" class="progress-percent">0%</div>
+          </div>
+        </div>
+
+        <!-- Messages -->
+        <div id="message-area"></div>
+
+        <!-- Data Source Card -->
+        <div class="data-source-card">
+          <div class="ds-tabs">
+            <button class="ds-tab-btn active" data-tab="file">Upload File</button>
+            <button class="ds-tab-btn" data-tab="manual">Enter Manually</button>
+          </div>
+
+          <!-- File Upload Panel -->
+          <div id="ds-file-panel" class="ds-panel active">
+            <input type="file" id="ds-file-input" accept=".csv,.xlsx" style="display:none">
+            <button class="ds-upload-btn" id="ds-upload-btn">
+              📂 Choose CSV or XLSX file
+            </button>
+            <div id="ds-file-info" class="ds-file-info"></div>
+            <div id="ds-column-section">
+              <span class="ds-col-label">Select URL column:</span>
+              <div id="column-list" class="column-list"></div>
+              <div class="ds-btn-row">
+                <button class="ds-load-btn" id="ds-file-load-btn">Load URLs</button>
+                <button class="ds-clear-btn ds-clear-trigger">Clear Data</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manual Input Panel -->
+          <div id="ds-manual-panel" class="ds-panel">
+            <textarea
+              id="ds-manual-textarea"
+              class="ds-textarea"
+              placeholder="Enter one URL per line…&#10;https://example.com/page1&#10;https://example.com/page2"
+            ></textarea>
+            <div class="ds-btn-row">
+              <button class="ds-load-btn" id="ds-manual-load-btn">Load URLs</button>
+              <button class="ds-clear-btn ds-clear-trigger">Clear Data</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+          <button
+            id="toggle-btn"
+            class="btn btn-primary"
+            style="
+              width: 100%;
+              display: flex;
+              justify-content: center;
+              align-items: center;
+              gap: 0.25rem;
+            "
+          >
+            Start
+          </button>
+        </div>
+
+        <!-- URL Table -->
+        <div id="url-table-section">
+          <div id="url-table-body-wrapper">
+            <table id="url-table" class="url-table">
+              <thead>
+                <tr>
+                  <th id="url-table-toggle-label">URLs</th>
+                  <th width="90">Result</th>
+                </tr>
+              </thead>
+              <tbody id="url-table-body">
+                <tr>
+                  <td colspan="2" class="loading">
+                    <div class="spinner"></div>
+                    Loading URLs...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ HISTORY TAB ═══════════ -->
+      <div id="history-panel" class="main-tab-panel">
+        <!-- Summary stats -->
+        <div id="history-summary" class="history-summary"></div>
+
+        <!-- Action buttons -->
+        <div class="history-actions">
+          <button id="history-dl-csv" class="btn btn-secondary btn-sm" disabled>⬇ CSV</button>
+          <button id="history-dl-xlsx" class="btn btn-secondary btn-sm" disabled>⬇ XLSX</button>
+          <button id="history-clear-btn" class="btn btn-danger btn-sm">Clear History</button>
+        </div>
+
+        <!-- History table -->
+        <div class="history-table-wrapper">
+          <table class="url-table" style="border-radius: 0; border: none;">
+            <thead>
+              <tr>
+                <th>URL</th>
+                <th width="90">Result</th>
+                <th width="72">Date</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body">
+              <tr><td colspan="3" class="loading">No history yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src="lib/xlsx.min.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

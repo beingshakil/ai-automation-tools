@@ -1,0 +1,132 @@
+{
+  "manifest_version": 3,
+  "name": "URLs Extractor and SEMrush KW Scraper",
+  "version": "1.0.2",
+  "description": "Loads site URLs into SEMrush, scrapes Keyword/Volume/Traffic, paginates twice, and exports CSV.",
+  "permissions": [
+    "tabs",
+    "storage",
+    "scripting",
+    "downloads",
+    "downloads.shelf"
+  ],
+  "host_permissions": [
+    "https://*.semrush.com/*",
+    "https://smrs2.digitavision.com/*",
+    "https://smrs.digitavision.com/*",
+    "https://smrs1.digitavision.com/*",
+    "https://smrs4.digitavision.com/*",
+    "https://www.google.com/search*",
+    "https://member.digitavision.com/*",
+    "https://*.digitavision.com/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "SEMrush KW Scraper",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.semrush.com/analytics/organic/*",
+        "https://*.semrush.com/analytics/overview/*",
+        "https://smrs2.digitavision.com/analytics/organic/*",
+        "https://smrs2.digitavision.com/analytics/overview/*",
+        "https://smrs.digitavision.com/analytics/organic/*",
+        "https://smrs.digitavision.com/analytics/overview/*",
+        "https://smrs1.digitavision.com/analytics/organic/*",
+        "https://smrs1.digitavision.com/analytics/overview/*",
+        "https://smrs4.digitavision.com/analytics/organic/*",
+        "https://smrs4.digitavision.com/analytics/overview/*",
+        "https://smrs.digitavision.com/home/",
+        "https://smrs.digitavision.com/home/*"
+      ],
+      "js": [
+        "hud.js",
+        "content.js"
+      ],
+      "css": [
+        "popup.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.semrush.com/analytics/keywordgap/*",
+        "https://smrs2.digitavision.com/analytics/keywordgap/*",
+        "https://smrs.digitavision.com/analytics/keywordgap/*",
+        "https://smrs1.digitavision.com/analytics/keywordgap/*",
+        "https://smrs4.digitavision.com/analytics/keywordgap/*"
+      ],
+      "js": [
+        "hud.js",
+        "keywordgap_content.js"
+      ],
+      "css": [
+        "popup.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.semrush.com/analytics/keywordmagic/*",
+        "https://smrs2.digitavision.com/analytics/keywordmagic/*",
+        "https://smrs.digitavision.com/analytics/keywordmagic/*",
+        "https://smrs1.digitavision.com/analytics/keywordmagic/*",
+        "https://smrs4.digitavision.com/analytics/keywordmagic/*"
+      ],
+      "js": [
+        "hud.js",
+        "keywordmagic_content.js"
+      ],
+      "css": [
+        "popup.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://member.digitavision.com/login",
+        "https://member.digitavision.com/member",
+        "https://member.digitavision.com/page/semrush2"
+      ],
+      "js": [
+        "login_content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.google.com/search*"
+      ],
+      "js": [
+        "google_content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "input.csv",
+        "input.csv.csv",
+        "Urls-2025-10-13-09-46-11.csv",
+        "semrush.csv",
+        "credentials.json",
+        "keywordgap_content.js",
+        "keywordmagic_content.js",
+        "our_website.csv",
+        "keyword_magic_input.csv",
+        "Keyword Gap.csv",
+        "google.csv"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

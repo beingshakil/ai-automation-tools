@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "URL Index Checker",
+  "version": "1.0",
+  "description": "Check if URLs are indexed in Google Search",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "downloads",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.google.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "js/background.js"
+  },
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

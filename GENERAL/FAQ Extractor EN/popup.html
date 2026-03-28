@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>FAQ Data Extractor</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h2>FAQ Data Extractor</h2>
+        <p class="subheading">
+          Extract FAQ data from Google's "People Also Ask" sections
+        </p>
+      </header>
+
+      <div class="card">
+        <h3>Step 1: Configure Extraction</h3>
+        <div class="quantity-section">
+          <label for="faqQuantity">Number of FAQs to collect:</label>
+          <div class="input-with-info">
+            <input
+              type="number"
+              id="faqQuantity"
+              min="1"
+              placeholder="All available"
+            />
+            <div class="tooltip">
+              <span class="info-icon">i</span>
+              <span class="tooltip-text"
+                >Set how many FAQs to extract per topic. Leave empty to collect
+                all available FAQs.</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <div class="button-group">
+          <button id="faqBtn" class="primary-btn">Extract FAQ</button>
+          <button id="downloadBtn" class="secondary-btn" disabled>
+            Download Excel
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Step 2: Batch Processing (Optional)</h3>
+        <div class="csv-section">
+          <label for="csvFile">Upload Topics CSV:</label>
+          <input type="file" id="csvFile" accept=".csv" />
+          <small
+            >CSV file should contain one topic per row in the first
+            column</small
+          >
+
+          <div class="batch-controls">
+            <button id="batchExtractBtn" class="batch-btn" disabled>
+              Process CSV Topics
+            </button>
+          </div>
+          <div class="batch-controls">
+            <button id="pauseResumeBtn" class="pause-btn" disabled>
+              Pause
+            </button>
+            <button
+              id="downloadPartialBtn"
+              class="secondary-btn sm-btn"
+              disabled
+            >
+              Download Current Results
+            </button>
+            <button id="clearBtn" class="danger-btn sm-btn">Clear Data</button>
+          </div>
+        </div>
+        <div id="batchProgress" class="progress-bar-container">
+          <div class="progress-bar"></div>
+          <div class="progress-text">0%</div>
+        </div>
+      </div>
+
+      <div class="status-card">
+        <div id="status">Ready to extract FAQ data</div>
+      </div>
+
+      <!-- New overall progress section -->
+      <div class="overall-progress-card">
+        <h4>Extraction Progress</h4>
+        <div class="stats-container">
+          <div class="stat-item">
+            <span class="stat-label">FAQs Collected:</span>
+            <span id="faqsCollected">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Topics Processed:</span>
+            <span id="topicsProcessed">0/0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Download Settings:</span>
+            <div class="download-options">
+              <label class="checkbox-container">
+                Auto-download when complete
+                <input type="checkbox" id="autoDownloadCheck" checked />
+                <span class="checkmark"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

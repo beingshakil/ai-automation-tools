@@ -1,0 +1,159 @@
+/**
+ * Popup Styles
+ * Styles specific to the popup view
+ */
+
+@import './base.css';
+@import './components.css';
+
+/* Popup Container */
+.container {
+  width: 380px;
+}
+
+/* Header */
+.header {
+  margin-bottom: var(--space-xl);
+  text-align: center;
+  padding-bottom: var(--space-lg);
+  border-bottom: 1px solid var(--color-border-light);
+  position: relative;
+}
+
+.header h1 {
+  font-size: var(--font-size-2xl);
+}
+
+/* Options Button */
+.open-options-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 32px;
+  height: 32px;
+  background: var(--color-bg-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.open-options-btn:hover {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+}
+
+/* Settings Container - Compact */
+.settings-container {
+  margin-bottom: var(--space-lg);
+}
+
+.settings-group {
+  margin-bottom: var(--space-md);
+}
+
+.settings-group-title {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Batch Settings */
+.batch-settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.batch-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.batch-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.batch-input {
+  padding: var(--space-sm);
+  background: var(--color-bg-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-md);
+  text-align: center;
+}
+
+/* Action Items */
+.action-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.action-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-bg-input);
+  border-radius: var(--radius-md);
+}
+
+.action-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+
+.action-item label {
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+/* Control Buttons */
+.control-buttons {
+  display: flex;
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+}
+
+.control-buttons .btn {
+  flex: 1;
+  padding: var(--space-md);
+}
+
+/* Progress Section */
+.progress-section {
+  margin-top: var(--space-lg);
+  padding: var(--space-lg);
+  background: var(--color-bg-input);
+  border-radius: var(--radius-lg);
+}
+
+.progress-text {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-sm);
+}
+
+.current-status {
+  margin-top: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: linear-gradient(135deg, var(--color-success) 0%, #059669 100%);
+  color: white;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-align: center;
+}
